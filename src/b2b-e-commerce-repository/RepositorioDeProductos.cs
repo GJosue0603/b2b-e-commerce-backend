@@ -14,6 +14,7 @@ namespace b2b_e_commerce_repository
             int cantidadPorPagina = 25
         );
         Task<List<Producto>> ObtenerProductosPorIds(IEnumerable<string> ids);
+        Task<long> ModificarExistencias(string productoId, int cantidad, IClientSessionHandle? sesion = null);
     }
     public class RepositorioDeProductos : IRepositorioDeProductos
     {
@@ -48,6 +49,25 @@ namespace b2b_e_commerce_repository
             return await _collection.Find(filtro)
                 .Project(p => new Producto { Id = p.Id, Nombre = p.Nombre, PrecioRegular = p.PrecioRegular, Existencias = p.Existencias, Activo = p.Activo })
                 .ToListAsync();
+        }
+
+        public async Task<long> ModificarExistencias(string productoId, int cantidad, IClientSessionHandle? sesion = null)
+        {
+            var filter = Builders<Producto>.Filter.Eq(p => p.Id, productoId);
+
+            if (cantidad < 0)
+            {
+                filter &= Builders<Producto>.Filter.Eq(p => p.Activo, true);
+                filter &= Builders<Producto>.Filter.Gte(p => p.Existencias, -cantidad);
+            }
+
+            var update = Builders<Producto>.Update.Inc(p => p.Existencias, cantidad);
+
+            var res = sesion != null
+                ? await _collection.UpdateOneAsync(sesion, filter, update)
+                : await _collection.UpdateOneAsync(filter, update);
+
+            return res.ModifiedCount;
         }
 
         public async Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)

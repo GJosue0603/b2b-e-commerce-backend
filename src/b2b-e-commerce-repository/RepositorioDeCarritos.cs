@@ -11,7 +11,7 @@ namespace b2b_e_commerce_repository
         Task<long> ActualizarCantidadDeItem(string usuarioId, string productoId, int cantidad, DateTime fechaYHora);
         Task<long> AgregarItem(string usuarioId, ItemCarrito item, int maximoDeItems, DateTime fechaYHora);
         Task<long> QuitarItem(string usuarioId, string productoId, DateTime fechaYHora);
-        Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null);
+        Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null, DateTime? fechaModificacion = null);
     }
 
     public class RepositorioDeCarritos : IRepositorioDeCarritos
@@ -90,9 +90,14 @@ namespace b2b_e_commerce_repository
             return res.ModifiedCount;
         }
 
-        public async Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null)
+        public async Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null, DateTime? fechaModificacion = null)
         {
             var filter = Builders<Carrito>.Filter.Eq(c => c.Id, usuarioId);
+
+            if (fechaModificacion.HasValue)
+            {
+                filter &= Builders<Carrito>.Filter.Eq(c => c.FechaModificacion, fechaModificacion.Value);
+            }
 
             if (sesion != null)
             {

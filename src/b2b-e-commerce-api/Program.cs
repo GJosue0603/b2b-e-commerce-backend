@@ -1,5 +1,6 @@
 using b2b_e_commerce_api;
 using b2b_e_commerce_bll.JWT;
+using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -16,6 +17,26 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+}).ConfigureApiBehaviorOptions(options =>
+{
+    options.InvalidModelStateResponseFactory = contexto =>
+    {
+        var claves = contexto.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
+
+        if (claves.Contains(""))
+        {
+            return new BadRequestObjectResult("El cuerpo de la solicitud es requerido.");
+        }
+
+        if (claves.Any(c => c.StartsWith('$')))
+        {
+            claves = claves.Where(c => c.StartsWith('$')).ToList();
+        }
+
+        var campos = claves.Select(c => c.TrimStart('$', '.')).Distinct();
+
+        return new BadRequestObjectResult($"Los siguientes campos no son válidos: {string.Join(", ", campos)}.");
+    };
 });
 
 // API endpoint discovery

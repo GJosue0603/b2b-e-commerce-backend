@@ -88,6 +88,8 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IServicioDeCategorias, ServicioDeCategorias>();
             servicios.AddScoped<IServicioDeCarrito, ServicioDeCarrito>();
             servicios.AddScoped<IServicioDeValidacionDeUsuarios, ServicioDeValidacionDeUsuarios>();
+            servicios.AddScoped<IServicioDePagos, ServicioDePagos>();
+            servicios.AddScoped<IServicioDePedidos, ServicioDePedidos>();
 
             // Repositorios
             var mongoConnectionString = configuracion["Mongo:ConnectionString"];
@@ -102,6 +104,8 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IRepositorioDeProductos, RepositorioDeProductos>();
             servicios.AddScoped<IRepositorioDeCategorias, RepositorioDeCategorias>();
             servicios.AddScoped<IRepositorioDeCarritos, RepositorioDeCarritos>();
+            servicios.AddScoped<IRepositorioDePagos, RepositorioDePagos>();
+            servicios.AddScoped<IRepositorioDePedidos, RepositorioDePedidos>();
 
             return servicios;
         }
