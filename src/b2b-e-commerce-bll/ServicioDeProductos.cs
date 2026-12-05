@@ -6,11 +6,7 @@ namespace b2b_e_commerce_bll
     public interface IServicioDeProductos
     {
         Task<Producto> ObtenerProductoPorId(string id);
-        Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        );
+        Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
     }
     public class ServicioDeProductos : IServicioDeProductos
     {
@@ -24,11 +20,7 @@ namespace b2b_e_commerce_bll
         {
             return await _repositorioDeProductos.ObtenerProductoPorId(id);
         }
-        public async Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(
-           bool? activo = null,
-           int numeroDePagina = 1,
-           int cantidadPorPagina = 25
-       )
+        public async Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
         {
             return await _repositorioDeProductos.ObtenerListaDeProductos(activo, numeroDePagina, cantidadPorPagina);
         }

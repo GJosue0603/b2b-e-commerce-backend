@@ -8,11 +8,7 @@ namespace b2b_e_commerce_repository
     public interface IRepositorioDeCategorias
     {
        Task<Categoria?> ObtenerCategoriaPorId(string id);
-       Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        );
+       Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
         Task<Categoria> InsertarCategoria(Categoria categoria);
         Task<Categoria?> ModificarCategoria(string id,Categoria categoria);
         Task<Categoria?> DesactivarCategoria(string id, Colaborador modificador);
@@ -44,43 +40,26 @@ namespace b2b_e_commerce_repository
 
             return categoria;
         }
-        public async Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25)
+        public async Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
         {
             var filter = FilterDefinition<Categoria>.Empty;
 
             if (activo.HasValue)
             {
-                filter &= Builders<Categoria>.Filter.Eq(
-                    c => c.Activo,
-                    activo.Value);
+                filter &= Builders<Categoria>.Filter.Eq(c => c.Activo, activo.Value);
             }
 
-            var ordenar = Builders<Categoria>.Sort
-                .Ascending(c => c.Nombre)
-                .Ascending(c => c.Id);
+            var ordenar = Builders<Categoria>.Sort.Ascending(c => c.Nombre).Ascending(c => c.Id);
 
-            int cantidadDeRegistrosAOmitir = checked(
-                (int)(((long)numeroDePagina - 1) * cantidadPorPagina));
+            int cantidadDeRegistrosAOmitir = checked((int)(((long)numeroDePagina - 1) * cantidadPorPagina));
 
-            var categoriasTask = _collection
-                .Find(filter)
-                .Sort(ordenar)
-                .Skip(cantidadDeRegistrosAOmitir)
-                .Limit(cantidadPorPagina)
-                .ToListAsync();
+            var categoriasTask = _collection.Find(filter).Sort(ordenar).Skip(cantidadDeRegistrosAOmitir).Limit(cantidadPorPagina).ToListAsync();
 
             var cantidadTotalTask = _collection.CountDocumentsAsync(filter);
 
             await Task.WhenAll(categoriasTask, cantidadTotalTask);
 
-            return new ResultadoPaginado<Categoria>(
-                categoriasTask.Result,
-                cantidadTotalTask.Result,
-                numeroDePagina,
-                cantidadPorPagina);
+            return new ResultadoPaginado<Categoria>(categoriasTask.Result, cantidadTotalTask.Result, numeroDePagina, cantidadPorPagina);
         }
         public async Task<Categoria> InsertarCategoria(Categoria categoria)
         {
@@ -111,10 +90,7 @@ namespace b2b_e_commerce_repository
         {
             var filter = Builders<Categoria>.Filter.Eq(c => c.Id, id) & Builders<Categoria>.Filter.Eq(c => c.Activo, true);
 
-            var actualizacion = Builders<Categoria>.Update
-                .Set(c => c.Activo, false)
-                .Set(c => c.ModificadoPor, modificador)
-                .Set(c => c.FechaModificacion, DateTime.UtcNow);
+            var actualizacion = Builders<Categoria>.Update.Set(c => c.Activo, false).Set(c => c.ModificadoPor, modificador).Set(c => c.FechaModificacion, DateTime.UtcNow);
 
             var opciones = new FindOneAndUpdateOptions<Categoria>
             {

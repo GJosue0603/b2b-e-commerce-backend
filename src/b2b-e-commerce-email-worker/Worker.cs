@@ -14,11 +14,7 @@ namespace b2b_e_commerce_email_worker
         private readonly IServicioDeCorreo _servicioDeCorreo;
         private static readonly TimeSpan _tiempoDeReintento = TimeSpan.FromSeconds(5);
 
-        public Worker(
-            ILogger<Worker> logger,
-            IAmazonSQS sqs,
-            IConfiguration configuration,
-            IServicioDeCorreo servicioDeCorreo)
+        public Worker(ILogger<Worker> logger, IAmazonSQS sqs, IConfiguration configuration, IServicioDeCorreo servicioDeCorreo)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _sqs = sqs ?? throw new ArgumentNullException(nameof(sqs));
@@ -48,15 +44,7 @@ namespace b2b_e_commerce_email_worker
                         _logger.LogInformation("Worker de correos conectado a la cola: {NombreCola}", nombreCola);
                     }
 
-                    var respuesta = await _sqs.ReceiveMessageAsync(
-                        new ReceiveMessageRequest
-                        {
-                            QueueUrl = urlCola,
-                            MaxNumberOfMessages = 1,
-                            WaitTimeSeconds = 10
-                        },
-                        stoppingToken
-                    );
+                    var respuesta = await _sqs.ReceiveMessageAsync(new ReceiveMessageRequest { QueueUrl = urlCola, MaxNumberOfMessages = 1, WaitTimeSeconds = 10 }, stoppingToken);
 
                     foreach (var mensaje in respuesta.Messages ?? [])
                     {
@@ -64,14 +52,7 @@ namespace b2b_e_commerce_email_worker
 
                         await ProcesarMensajeAsync(mensaje, stoppingToken);
 
-                        await _sqs.DeleteMessageAsync(
-                            new DeleteMessageRequest
-                            {
-                                QueueUrl = urlCola,
-                                ReceiptHandle = mensaje.ReceiptHandle
-                            },
-                            stoppingToken
-                        );
+                        await _sqs.DeleteMessageAsync(new DeleteMessageRequest { QueueUrl = urlCola, ReceiptHandle = mensaje.ReceiptHandle }, stoppingToken);
 
                         _logger.LogInformation("Mensaje procesado y eliminado correctamente: {MessageId}", mensaje.MessageId);
                     }

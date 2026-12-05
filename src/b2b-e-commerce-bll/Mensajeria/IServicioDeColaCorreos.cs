@@ -16,9 +16,7 @@ namespace b2b_e_commerce_bll.Mensajeria
         private readonly IAmazonSQS _sqs;
         private readonly IConfiguration _configuration;
 
-        public ServicioDeColaCorreos(
-            IAmazonSQS sqs,
-            IConfiguration config)
+        public ServicioDeColaCorreos(IAmazonSQS sqs, IConfiguration config)
         {
             _sqs = sqs ?? throw new ArgumentNullException(nameof(sqs));
             _configuration = config ?? throw new ArgumentNullException(nameof(config));
@@ -33,23 +31,10 @@ namespace b2b_e_commerce_bll.Mensajeria
                 throw new InvalidOperationException("No se configuró el nombre de la cola SQS.");
             }
 
-            var respuestaCola = await _sqs.GetQueueUrlAsync(
-                new GetQueueUrlRequest
-                {
-                    QueueName = nombreCola
-                },
-                cancellationToken
-            );
+            var respuestaCola = await _sqs.GetQueueUrlAsync(new GetQueueUrlRequest { QueueName = nombreCola }, cancellationToken);
 
             var mensajeJson = JsonSerializer.Serialize(mensaje);
-            await _sqs.SendMessageAsync(
-                new SendMessageRequest
-                {
-                    QueueUrl = respuestaCola.QueueUrl,
-                    MessageBody = mensajeJson
-                },
-                cancellationToken
-            );
+            await _sqs.SendMessageAsync(new SendMessageRequest { QueueUrl = respuestaCola.QueueUrl, MessageBody = mensajeJson }, cancellationToken);
         }
     }
 }

@@ -6,10 +6,7 @@ using b2b_e_commerce_email_worker.Servicios;
 var builder = Host.CreateApplicationBuilder(args);
 
 // Cargar la configuración YAML y las variables de entorno.
-builder.Configuration
-    .AddYamlFile("appSettings.yaml.token", optional: true, reloadOnChange: true)
-    .AddYamlFile("appSettings.yaml", optional: true, reloadOnChange: true)
-    .AddEnvironmentVariables();
+builder.Configuration.AddYamlFile("appSettings.yaml.token", optional: true, reloadOnChange: true).AddYamlFile("appSettings.yaml", optional: true, reloadOnChange: true).AddEnvironmentVariables();
 
 var configuracion = builder.Configuration;
 

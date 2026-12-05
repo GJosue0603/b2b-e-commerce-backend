@@ -47,11 +47,7 @@ namespace b2b_e_commerce_api.Controladores
         [HttpGet]
         [Route("")]
         [ProducesResponseType(typeof(ResultadoPaginado<Categoria>), (int)HttpStatusCode.OK)]
-        public async Task<IActionResult> ObtenerListaDeCategorias(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        )
+        public async Task<IActionResult> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
         {
             if (numeroDePagina < 1)
             {
@@ -96,7 +92,7 @@ namespace b2b_e_commerce_api.Controladores
                 return Unauthorized("No se pudo identificar al usuario autenticado.");
             }
             var categoria = await _servicioDeCategorias.InsertarCategoria(solicitud, usuarioId);
-            return StatusCode((int)HttpStatusCode.Created, categoria);
+            return Created((string?)null, categoria);
         }
 
         [HttpPut]

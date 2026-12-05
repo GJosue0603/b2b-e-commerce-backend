@@ -49,8 +49,7 @@ namespace b2b_e_commerce_api
                 {
                     OnTokenValidated = contexto =>
                     {
-                        if (contexto.Principal is null ||
-                            !ObjectId.TryParse(UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(contexto.Principal), out _))
+                        if (contexto.Principal is null || !ObjectId.TryParse(UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(contexto.Principal), out _))
                         {
                             contexto.Fail("El JWT no identifica a un usuario válido.");
                         }

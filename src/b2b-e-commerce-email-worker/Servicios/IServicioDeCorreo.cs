@@ -51,8 +51,7 @@ namespace b2b_e_commerce_email_worker.Servicios
                 "StartTls" => SecureSocketOptions.StartTls,
                 "SslOnConnect" => SecureSocketOptions.SslOnConnect,
                 "None" => SecureSocketOptions.None,
-                _ => throw new InvalidOperationException(
-                    "La configuración de seguridad SMTP no es válida.")
+                _ => throw new InvalidOperationException("La configuración de seguridad SMTP no es válida.")
             };
 
             using var smtp = new SmtpClient();

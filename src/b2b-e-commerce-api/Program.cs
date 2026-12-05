@@ -6,10 +6,7 @@ using System.Text.Json.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 
 // Load YAML Configuration
-builder.Configuration
-    .AddYamlFile("appSettings.yaml.token", optional: true, reloadOnChange: true)
-    .AddYamlFile("appSettings.yaml", optional: true, reloadOnChange: true)
-    .AddEnvironmentVariables();
+builder.Configuration.AddYamlFile("appSettings.yaml.token", optional: true, reloadOnChange: true).AddYamlFile("appSettings.yaml", optional: true, reloadOnChange: true).AddEnvironmentVariables();
 
 // Register Controller services
 builder.Services.AddControllers().AddJsonOptions(options =>
@@ -43,10 +40,7 @@ if (app.Environment.IsDevelopment())
 
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint(
-            "/openapi/v1.json",
-            "B2B E-Commerce API v1"
-        );
+        options.SwaggerEndpoint("/openapi/v1.json", "B2B E-Commerce API v1");
     });
 }
 
