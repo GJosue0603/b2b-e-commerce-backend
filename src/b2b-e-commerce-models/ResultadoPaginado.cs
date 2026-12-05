@@ -9,12 +9,7 @@ namespace b2b_e_commerce_models
         public int CantidadPorPagina { get; set; }
         public long TotalDePaginas { get; set; }
 
-        public ResultadoPaginado(
-            IEnumerable<T> items,
-            long cantidadTotalDeItems,
-            int numeroDePagina,
-            int cantidadPorPagina
-        )
+        public ResultadoPaginado(IEnumerable<T> items, long cantidadTotalDeItems, int numeroDePagina, int cantidadPorPagina)
         {
             Items = items ?? new List<T>();
             CantidadTotalDeItems = cantidadTotalDeItems;

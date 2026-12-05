@@ -18,8 +18,7 @@ namespace b2b_e_commerce_api.Controladores
 
         private readonly IServicioDeValidacionDeUsuarios _servicioDeValidacionDeUsuarios;
 
-        public ControladorDeUsuarios(IServicioDeUsuarios servicioDeUsuarios,
-            IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios)
+        public ControladorDeUsuarios(IServicioDeUsuarios servicioDeUsuarios, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios)
         {
             _servicioDeUsuarios = servicioDeUsuarios ?? throw new ArgumentNullException(nameof(servicioDeUsuarios));
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
@@ -62,11 +61,7 @@ namespace b2b_e_commerce_api.Controladores
         [Route("")]
         [Authorize(Roles = Constantes.ADMINISTRADOR)]
         [ProducesResponseType(typeof(ResultadoPaginado<RespuestaDeUsuario>), (int)HttpStatusCode.OK)]
-        public async Task<IActionResult> ObtenerListaDeUsuarios(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        )
+        public async Task<IActionResult> ObtenerListaDeUsuarios(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
         {
             if (numeroDePagina < 1)
             {

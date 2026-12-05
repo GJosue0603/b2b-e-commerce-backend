@@ -48,11 +48,7 @@ namespace b2b_e_commerce_api.Controladores
         [HttpGet]
         [Route("")]
         [ProducesResponseType(typeof(ResultadoPaginado<Producto>), (int)HttpStatusCode.OK)]
-        public async Task<IActionResult> ObtenerListaDeProductos(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        )
+        public async Task<IActionResult> ObtenerListaDeProductos(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
         {
             if (numeroDePagina < 1)
             {

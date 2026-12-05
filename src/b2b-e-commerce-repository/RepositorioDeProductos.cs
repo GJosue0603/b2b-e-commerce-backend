@@ -8,11 +8,7 @@ namespace b2b_e_commerce_repository
     public interface IRepositorioDeProductos
     {
         Task<Producto> ObtenerProductoPorId(string id);
-        Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        );
+        Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
         Task<List<Producto>> ObtenerProductosPorIds(IEnumerable<string> ids);
     }
     public class RepositorioDeProductos : IRepositorioDeProductos
@@ -45,9 +41,7 @@ namespace b2b_e_commerce_repository
         {
             var filtro = Builders<Producto>.Filter.In(p => p.Id, ids);
 
-            return await _collection.Find(filtro)
-                .Project(p => new Producto { Id = p.Id, Nombre = p.Nombre, PrecioRegular = p.PrecioRegular, Existencias = p.Existencias, Activo = p.Activo })
-                .ToListAsync();
+            return await _collection.Find(filtro).Project(p => new Producto { Id = p.Id, Nombre = p.Nombre, PrecioRegular = p.PrecioRegular, Existencias = p.Existencias, Activo = p.Activo }).ToListAsync();
         }
 
         public async Task<ResultadoPaginado<Producto>> ObtenerListaDeProductos(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
@@ -59,32 +53,20 @@ namespace b2b_e_commerce_repository
                 filter &= Builders<Producto>.Filter.Eq(p => p.Activo, activo);
             }
 
-            var ordenar = Builders<Producto>.Sort.Descending(p => p.FechaCreacion)
-                .Descending(p => p.Nombre)
-                .Descending(p => p.Id);
+            var ordenar = Builders<Producto>.Sort.Descending(p => p.FechaCreacion).Descending(p => p.Nombre).Descending(p => p.Id);
 
             // Calcular cantidad de registros a omitir
             int cantidadDeRegistrosAOmitir = checked((int)(((long)numeroDePagina - 1) * cantidadPorPagina));
 
             // Traer productos de base de datos
-            var productosTask = _collection
-                .Find(filter)
-                .Sort(ordenar)
-                .Skip(cantidadDeRegistrosAOmitir)
-                .Limit(cantidadPorPagina)
-                .ToListAsync();
+            var productosTask = _collection.Find(filter).Sort(ordenar).Skip(cantidadDeRegistrosAOmitir).Limit(cantidadPorPagina).ToListAsync();
 
             // Traer cantidad total de productos
             var cantidadTotalTask = _collection.CountDocumentsAsync(filter);
 
             await Task.WhenAll(productosTask, cantidadTotalTask);
 
-            return new ResultadoPaginado<Producto>(
-                productosTask.Result,
-                cantidadTotalTask.Result,
-                numeroDePagina,
-                cantidadPorPagina
-            );
+            return new ResultadoPaginado<Producto>(productosTask.Result, cantidadTotalTask.Result, numeroDePagina, cantidadPorPagina);
         }
     }
 }

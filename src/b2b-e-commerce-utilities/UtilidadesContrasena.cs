@@ -13,35 +13,23 @@ namespace b2b_e_commerce_utilities
         {
             byte[] salt = RandomNumberGenerator.GetBytes(TamanoSalt);
 
-            byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
-                contrasena,
-                salt,
-                Iteraciones,
-                HashAlgorithmName.SHA256,
-                TamanoHash
-            );
+            byte[] hash = Rfc2898DeriveBytes.Pbkdf2(contrasena, salt, Iteraciones, HashAlgorithmName.SHA256, TamanoHash);
 
             // Guardar iteraciones, salt y hash en una sola cadena
             return $"{Iteraciones}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
         }
 
         // Verificar una contraseña contra el hash almacenado
-        public static bool Verificar(
-            string contrasena,
-            string hashAlmacenado)
+        public static bool Verificar(string contrasena, string hashAlmacenado)
         {
-            if (string.IsNullOrWhiteSpace(contrasena) ||
-                string.IsNullOrWhiteSpace(hashAlmacenado))
+            if (string.IsNullOrWhiteSpace(contrasena) || string.IsNullOrWhiteSpace(hashAlmacenado))
             {
                 return false;
             }
 
             string[] partes = hashAlmacenado.Split('.');
 
-            if (partes.Length != 3 ||
-                !int.TryParse(partes[0], out int iteraciones) ||
-                iteraciones < 1 ||
-                iteraciones > 1_000_000)
+            if (partes.Length != 3 || !int.TryParse(partes[0], out int iteraciones) || iteraciones < 1 || iteraciones > 1_000_000)
             {
                 return false;
             }
@@ -51,24 +39,14 @@ namespace b2b_e_commerce_utilities
                 byte[] salt = Convert.FromBase64String(partes[1]);
                 byte[] hashOriginal = Convert.FromBase64String(partes[2]);
 
-                if (salt.Length != TamanoSalt ||
-                    hashOriginal.Length != TamanoHash)
+                if (salt.Length != TamanoSalt || hashOriginal.Length != TamanoHash)
                 {
                     return false;
                 }
 
-                byte[] hashIngresado = Rfc2898DeriveBytes.Pbkdf2(
-                    contrasena,
-                    salt,
-                    iteraciones,
-                    HashAlgorithmName.SHA256,
-                    hashOriginal.Length
-                );
+                byte[] hashIngresado = Rfc2898DeriveBytes.Pbkdf2(contrasena, salt, iteraciones, HashAlgorithmName.SHA256, hashOriginal.Length);
 
-                return CryptographicOperations.FixedTimeEquals(
-                    hashOriginal,
-                    hashIngresado
-                );
+                return CryptographicOperations.FixedTimeEquals(hashOriginal, hashIngresado);
             }
             catch (FormatException)
             {

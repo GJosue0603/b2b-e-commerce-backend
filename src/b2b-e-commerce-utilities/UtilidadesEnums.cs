@@ -6,10 +6,7 @@ namespace b2b_e_commerce_utilities
     {
         public static string ObtenerDescripcionEnBaseAlValor(Enum valor)
         {
-            DescriptionAttribute atributo = valor.GetType()
-                .GetField(valor.ToString())
-                .GetCustomAttributes(typeof(DescriptionAttribute), false)
-                .SingleOrDefault() as DescriptionAttribute;
+            DescriptionAttribute atributo = valor.GetType().GetField(valor.ToString()).GetCustomAttributes(typeof(DescriptionAttribute), false).SingleOrDefault() as DescriptionAttribute;
             return atributo == null ? valor.ToString() : atributo.Description;
         }
 
@@ -17,8 +14,7 @@ namespace b2b_e_commerce_utilities
         {
             foreach (var campo in typeof(T).GetFields())
             {
-                if (Attribute.GetCustomAttribute(campo,
-                typeof(DescriptionAttribute)) is DescriptionAttribute atributo)
+                if (Attribute.GetCustomAttribute(campo, typeof(DescriptionAttribute)) is DescriptionAttribute atributo)
                 {
                     if (atributo.Description == descripcion)
                         return (T)campo.GetValue(null);

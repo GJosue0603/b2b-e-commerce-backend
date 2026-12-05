@@ -6,10 +6,7 @@ namespace b2b_e_commerce_bll.JWT
     public sealed class TransformadorSeguridadBearer
         : IOpenApiDocumentTransformer
     {
-        public Task TransformAsync(
-            OpenApiDocument document,
-            OpenApiDocumentTransformerContext context,
-            CancellationToken cancellationToken)
+        public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
         {
             document.Components ??= new OpenApiComponents();
 
@@ -33,8 +30,7 @@ namespace b2b_e_commerce_bll.JWT
 
                     operation.Security.Add(new OpenApiSecurityRequirement
                     {
-                        [new OpenApiSecuritySchemeReference(
-                            "Bearer", document)] = []
+                        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
                     });
                 }
             }

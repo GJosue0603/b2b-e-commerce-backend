@@ -5,18 +5,15 @@ namespace b2b_e_commerce_api;
 
 public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logger) : IExceptionHandler
 {
-    public async ValueTask<bool> TryHandleAsync(
-        HttpContext contexto, Exception excepcion, CancellationToken cancellationToken)
+    public async ValueTask<bool> TryHandleAsync(HttpContext contexto, Exception excepcion, CancellationToken cancellationToken)
     {
         var estado = excepcion switch
         {
-            CarritoInvalidoException or CategoriaInvalidaException or CodigoVerificacionExpiradoException
-                or CodigoVerificacionInvalidoException or CodigoVerificacionNoExpiradoException
-                => StatusCodes.Status400BadRequest,
+            CarritoInvalidoException or CategoriaInvalidaException or CodigoVerificacionExpiradoException or CodigoVerificacionInvalidoException or CodigoVerificacionNoExpiradoException => StatusCodes.Status400BadRequest,
             CredencialesInvalidasException => StatusCodes.Status401Unauthorized,
             AccesoDenegadoException => StatusCodes.Status403Forbidden,
-            ProductoNoEncontradoException or RegistroPendienteNoEncontradoException => StatusCodes.Status404NotFound,
-            ExistenciasInsuficientesException or CorreoDuplicadoException => StatusCodes.Status409Conflict,
+            ProductoNoEncontradoException or RegistroPendienteNoEncontradoException or ItemDeCarritoNoEncontradoException => StatusCodes.Status404NotFound,
+            ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException => StatusCodes.Status409Conflict,
             LimiteIntentosExcedidoException => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError
         };
@@ -24,8 +21,7 @@ public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logge
         var mensaje = excepcion.Message;
         if (estado == StatusCodes.Status500InternalServerError)
         {
-            logger.LogError("Error de tipo {TipoExcepcion} en la solicitud {SolicitudId}.",
-                excepcion.GetType().Name, contexto.TraceIdentifier);
+            logger.LogError("Error de tipo {TipoExcepcion} en la solicitud {SolicitudId}.", excepcion.GetType().Name, contexto.TraceIdentifier);
             mensaje = "Ocurrió un error interno al procesar la solicitud.";
         }
 

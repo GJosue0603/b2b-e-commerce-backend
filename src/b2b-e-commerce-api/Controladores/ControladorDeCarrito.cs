@@ -35,11 +35,27 @@ namespace b2b_e_commerce_api.Controladores
             return Ok(res);
         }
 
+        [HttpPost]
+        [Route("items")]
+        [Authorize(Roles = RolesConCarrito)]
+        [ProducesResponseType(typeof(RespuestaDeCarrito), (int)HttpStatusCode.Created)]
+        public async Task<IActionResult> AgregarProductoAlCarrito([FromBody] SolicitudDeNuevoItemCarrito solicitud)
+        {
+            if (!ObjectId.TryParse(solicitud.ProductoId, out var id))
+            {
+                return BadRequest("ProductoId debe ser un ObjectId (24 hex string) válido.");
+            }
+
+            var respuesta = await _servicioDeCarrito.AgregarProductoAlCarrito(UsuarioIdActual, id.ToString(), solicitud.Cantidad);
+
+            return Created((string?)null, respuesta);
+        }
+
         [HttpPut]
         [Route("items/{productoId}")]
         [Authorize(Roles = RolesConCarrito)]
         [ProducesResponseType(typeof(RespuestaDeCarrito), (int)HttpStatusCode.OK)]
-        public async Task<IActionResult> AgregarProductoAlCarrito(string productoId, [FromBody] SolicitudDeItemCarrito solicitud)
+        public async Task<IActionResult> ReemplazarCantidad(string productoId, [FromBody] SolicitudDeItemCarrito solicitud)
         {
             if (string.IsNullOrWhiteSpace(productoId))
             {
@@ -56,7 +72,7 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("La cantidad es requerida.");
             }
 
-            var res = await _servicioDeCarrito.AgregarProductoAlCarrito(UsuarioIdActual, productoId, solicitud.Cantidad);
+            var res = await _servicioDeCarrito.ReemplazarCantidad(UsuarioIdActual, id.ToString(), solicitud.Cantidad);
 
             return Ok(res);
         }

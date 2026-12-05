@@ -8,11 +8,7 @@ namespace b2b_e_commerce_bll
     public interface IServicioDeCategorias
     {
         Task<Categoria?> ObtenerCategoriaPorId(string id);
-        Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(
-            bool? activo = null,
-            int numeroDePagina = 1,
-            int cantidadPorPagina = 25
-        );
+        Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
         Task<Categoria> InsertarCategoria(SolicitudDeCategoria solicitud, string usuarioId);
         Task<Categoria?> ModificarCategoria(string id, SolicitudDeCategoria solicitud, string usuarioId);
         Task<int> DesactivarCategoria(string id, string usuarioId);
