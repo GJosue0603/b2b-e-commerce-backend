@@ -16,9 +16,13 @@ namespace b2b_e_commerce_api.Controladores
     {
         private readonly IServicioDeUsuarios _servicioDeUsuarios;
 
-        public ControladorDeUsuarios(IServicioDeUsuarios servicioDeUsuarios)
+        private readonly IServicioDeValidacionDeUsuarios _servicioDeValidacionDeUsuarios;
+
+        public ControladorDeUsuarios(IServicioDeUsuarios servicioDeUsuarios,
+            IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios)
         {
             _servicioDeUsuarios = servicioDeUsuarios ?? throw new ArgumentNullException(nameof(servicioDeUsuarios));
+            _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
         }
 
         [HttpGet]
@@ -37,6 +41,13 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("UsuarioId debe ser un ObjectId (24 hex string) válido.");
             }
 
+            var usuarioActual = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (usuarioActual is null)
+            {
+                return Unauthorized();
+            }
+
+            await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioActual, Constantes.ADMINISTRADOR);
             var res = await _servicioDeUsuarios.ObtenerUsuarioPorId(usuarioId);
 
             if (res != null)
@@ -73,6 +84,13 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("El número de página solicitado supera el límite permitido.");
             }
 
+            var usuarioActual = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (usuarioActual is null)
+            {
+                return Unauthorized();
+            }
+
+            await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioActual, Constantes.ADMINISTRADOR);
             var res = await _servicioDeUsuarios.ObtenerListaDeUsuarios(activo, numeroDePagina, cantidadPorPagina);
 
             return Ok(res);

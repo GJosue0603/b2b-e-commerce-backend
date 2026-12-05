@@ -1,7 +1,6 @@
 using b2b_e_commerce_bll;
 using b2b_e_commerce_models;
 using b2b_e_commerce_utilities;
-using b2b_e_commerce_utilities.Excepciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -57,24 +56,9 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("La cantidad es requerida.");
             }
 
-            try
-            {
-                var res = await _servicioDeCarrito.AgregarProductoAlCarrito(UsuarioIdActual, productoId, solicitud.Cantidad);
+            var res = await _servicioDeCarrito.AgregarProductoAlCarrito(UsuarioIdActual, productoId, solicitud.Cantidad);
 
-                return Ok(res);
-            }
-            catch (ProductoNoEncontradoException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (ExistenciasInsuficientesException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (CarritoInvalidoException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(res);
         }
 
         [HttpDelete]

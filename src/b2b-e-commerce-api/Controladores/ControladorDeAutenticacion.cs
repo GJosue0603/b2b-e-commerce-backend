@@ -1,7 +1,6 @@
 using b2b_e_commerce_bll;
 using b2b_e_commerce_models;
 using b2b_e_commerce_utilities;
-using b2b_e_commerce_utilities.Excepciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
@@ -57,20 +56,9 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("La contraseña debe contener al menos 8 caractéres, una letra, una mayúscula y un número.");
             }
 
-            try
-            {
-                await _servicioDeAutenticacion.RegistrarUsuario(registroDeUsuario);
+            await _servicioDeAutenticacion.RegistrarUsuario(registroDeUsuario);
 
-                return Created("Registro Pendiente Creado", "El registro se ha procesado, pronto recibirás un código de confirmación.");
-            }
-            catch (CorreoDuplicadoException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return StatusCode(StatusCodes.Status500InternalServerError, ex.Message);
-            }
+            return Created("Registro Pendiente Creado", "El registro se ha procesado, pronto recibirás un código de confirmación.");
         }
 
         [HttpPost]
@@ -95,15 +83,8 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("El formato del correo electrónico no es válido.");
             }
 
-            try
-            {
-                var token = await _servicioDeAutenticacion.Login(loginDeUsuario);
-                return Ok(token);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return Unauthorized(ex.Message);
-            }
+            var token = await _servicioDeAutenticacion.Login(loginDeUsuario);
+            return Ok(token);
         }
 
         [HttpPost]
@@ -139,36 +120,9 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("El Código solo debe contener caractéres numéricos.");
             }
 
-            try
-            {
-                // Verificar el correo y crear el usuario en la base de datos
-                var usuario = await _servicioDeAutenticacion.VerificarCorreo(verificacionDeCorreo);
-                return Ok(usuario);
-            }
-            catch (RegistroPendienteNoEncontradoException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (CorreoDuplicadoException ex)
-            {
-                return Conflict(ex.Message);
-            }
-            catch (CodigoVerificacionExpiradoException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (CodigoVerificacionInvalidoException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (LimiteIntentosExcedidoException ex)
-            {
-                return StatusCode(StatusCodes.Status429TooManyRequests, ex.Message);
-            }
-            catch (VerificacionRegistroException ex)
-            {
-                return StatusCode(StatusCodes.Status500InternalServerError, ex.Message);
-            }
+            // Verificar el correo y crear el usuario en la base de datos
+            var usuario = await _servicioDeAutenticacion.VerificarCorreo(verificacionDeCorreo);
+            return Ok(usuario);
         }
 
         [HttpPost]
@@ -189,21 +143,10 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("El formato del correo electrónico no es válido.");
             }
 
-            try
-            {
-                // Validar los datos y reenviar el código de verificación
-                await _servicioDeAutenticacion.ReenviarCodigo(correo);
+            // Validar los datos y reenviar el código de verificación
+            await _servicioDeAutenticacion.ReenviarCodigo(correo);
 
-                return Ok("Se ha enviado un nuevo código de verificación.");
-            }
-            catch (RegistroPendienteNoEncontradoException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (CodigoVerificacionNoExpiradoException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok("Se ha enviado un nuevo código de verificación.");
         }
     }
 }

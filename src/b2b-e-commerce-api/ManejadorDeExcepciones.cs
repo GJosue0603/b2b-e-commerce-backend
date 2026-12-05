@@ -1,0 +1,36 @@
+using b2b_e_commerce_utilities.Excepciones;
+using Microsoft.AspNetCore.Diagnostics;
+
+namespace b2b_e_commerce_api;
+
+public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logger) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext contexto, Exception excepcion, CancellationToken cancellationToken)
+    {
+        var estado = excepcion switch
+        {
+            CarritoInvalidoException or CategoriaInvalidaException or CodigoVerificacionExpiradoException
+                or CodigoVerificacionInvalidoException or CodigoVerificacionNoExpiradoException
+                => StatusCodes.Status400BadRequest,
+            CredencialesInvalidasException => StatusCodes.Status401Unauthorized,
+            AccesoDenegadoException => StatusCodes.Status403Forbidden,
+            ProductoNoEncontradoException or RegistroPendienteNoEncontradoException => StatusCodes.Status404NotFound,
+            ExistenciasInsuficientesException or CorreoDuplicadoException => StatusCodes.Status409Conflict,
+            LimiteIntentosExcedidoException => StatusCodes.Status429TooManyRequests,
+            _ => StatusCodes.Status500InternalServerError
+        };
+
+        var mensaje = excepcion.Message;
+        if (estado == StatusCodes.Status500InternalServerError)
+        {
+            logger.LogError("Error de tipo {TipoExcepcion} en la solicitud {SolicitudId}.",
+                excepcion.GetType().Name, contexto.TraceIdentifier);
+            mensaje = "Ocurrió un error interno al procesar la solicitud.";
+        }
+
+        contexto.Response.StatusCode = estado;
+        await contexto.Response.WriteAsJsonAsync(mensaje, cancellationToken);
+        return true;
+    }
+}
