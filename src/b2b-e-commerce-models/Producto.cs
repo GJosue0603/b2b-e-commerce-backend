@@ -14,8 +14,10 @@ namespace b2b_e_commerce_models
         public string Nombre { get; set; }
         public string Descripcion { get; set; }
         public Categoria Categoria { get; set; }
-        public double PrecioRegular { get; set; }
-        public double PrecioPyme { get; set; }
+        [BsonRepresentation(BsonType.Decimal128)]
+        public decimal PrecioRegular { get; set; }
+        [BsonRepresentation(BsonType.Decimal128)]
+        public decimal PrecioPyme { get; set; }
         public int Existencias { get; set; }
         public string ImagenUrl { get; set; }
         public bool Activo { get; set; }

@@ -9,6 +9,8 @@ using Amazon.SQS;
 using Amazon.Runtime;
 using b2b_e_commerce_bll.Mensajeria;
 using System.Text;
+using b2b_e_commerce_utilities;
+using MongoDB.Bson;
 
 namespace b2b_e_commerce_api
 {
@@ -42,6 +44,20 @@ namespace b2b_e_commerce_api
             servicios.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
             {
                 options.RequireHttpsMetadata = false;
+                options.IncludeErrorDetails = false;
+                options.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = contexto =>
+                    {
+                        if (contexto.Principal is null ||
+                            !ObjectId.TryParse(UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(contexto.Principal), out _))
+                        {
+                            contexto.Fail("El JWT no identifica a un usuario válido.");
+                        }
+
+                        return Task.CompletedTask;
+                    }
+                };
                 options.TokenValidationParameters =
                     new TokenValidationParameters
                     {

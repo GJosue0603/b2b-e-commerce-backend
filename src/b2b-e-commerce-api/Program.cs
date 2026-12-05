@@ -20,6 +20,8 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 // API endpoint discovery
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddExceptionHandler<ManejadorDeExcepciones>();
+builder.Services.AddProblemDetails();
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -32,6 +34,7 @@ builder.Services.AddOpenApi(options =>
 builder.Services.ConfigurarServicios(builder.Configuration);
 
 var app = builder.Build();
+app.UseExceptionHandler();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

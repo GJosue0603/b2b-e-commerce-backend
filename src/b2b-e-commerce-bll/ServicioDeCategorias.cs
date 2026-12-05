@@ -1,6 +1,7 @@
-﻿using b2b_e_commerce_models;
+using b2b_e_commerce_models;
 using b2b_e_commerce_repository;
 using b2b_e_commerce_utilities;
+using b2b_e_commerce_utilities.Excepciones;
 
 namespace b2b_e_commerce_bll
 {
@@ -38,13 +39,13 @@ namespace b2b_e_commerce_bll
 
         public async Task<Categoria> InsertarCategoria(SolicitudDeCategoria solicitud, string usuarioId)
         {
-            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
 
             var nombre = UtilidadesTexto.NormalizarTexto(solicitud.Nombre);
 
             if (string.IsNullOrWhiteSpace(nombre))
             {
-                throw new ArgumentException("El nombre de la categoria es requerido.");
+                throw new CategoriaInvalidaException();
             }
 
             var fechaActual = DateTime.UtcNow;
@@ -68,18 +69,13 @@ namespace b2b_e_commerce_bll
 
         public async Task<Categoria?> ModificarCategoria(string id, SolicitudDeCategoria solicitud, string usuarioId)
         {
-            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
-
-            if (usuario == null || !usuario.Activo)
-            {
-                throw new UnauthorizedAccessException("Usuario no autorizado o inactivo.");
-            }
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
 
             var nombre = UtilidadesTexto.NormalizarTexto(solicitud.Nombre);
 
             if (string.IsNullOrWhiteSpace(nombre))
             {
-                throw new ArgumentException("El nombre de la categoria es requerido.");
+                throw new CategoriaInvalidaException();
             }
 
             var categoria = new Categoria
@@ -99,12 +95,7 @@ namespace b2b_e_commerce_bll
 
         public async Task<int> DesactivarCategoria(string id, string usuarioId)
         {
-            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
-
-            if (usuario == null || !usuario.Activo)
-            {
-                throw new UnauthorizedAccessException("Usuario no autorizado o inactivo.");
-            }
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
 
             var modificador = new Colaborador
             {

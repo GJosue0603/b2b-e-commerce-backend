@@ -95,19 +95,8 @@ namespace b2b_e_commerce_api.Controladores
             {
                 return Unauthorized("No se pudo identificar al usuario autenticado.");
             }
-            try
-            {
-                var categoria = await _servicioDeCategorias.InsertarCategoria(solicitud, usuarioId);
-                return StatusCode((int)HttpStatusCode.Created, categoria);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return Unauthorized(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var categoria = await _servicioDeCategorias.InsertarCategoria(solicitud, usuarioId);
+            return StatusCode((int)HttpStatusCode.Created, categoria);
         }
 
         [HttpPut]
@@ -143,25 +132,14 @@ namespace b2b_e_commerce_api.Controladores
                 return Unauthorized("No se pudo identificar al usuario autenticado.");
             }
 
-            try
-            {
-                var categoria = await _servicioDeCategorias.ModificarCategoria(categoriaId, solicitud, usuarioId);
+            var categoria = await _servicioDeCategorias.ModificarCategoria(categoriaId, solicitud, usuarioId);
 
-                if (categoria == null)
-                {
-                    return NotFound("La categoría no existe o está inactiva.");
-                }
+            if (categoria == null)
+            {
+                return NotFound("La categoría no existe o está inactiva.");
+            }
 
-                return Ok(categoria);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                return Unauthorized(ex.Message);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            return Ok(categoria);
         }
         [HttpDelete]
         [Route("{categoriaId}")]
@@ -185,26 +163,19 @@ namespace b2b_e_commerce_api.Controladores
                 return Unauthorized("No se pudo identificar al usuario autenticado.");
             }
 
-            try
+            var resultado = await _servicioDeCategorias.DesactivarCategoria(categoriaId, usuarioId);
+
+            if (resultado == 0)
             {
-                var resultado = await _servicioDeCategorias.DesactivarCategoria(categoriaId, usuarioId);
-
-                if (resultado == 0)
-                {
-                    return NotFound("La categoría no existe.");
-                }
-
-                if (resultado == 2)
-                {
-                    return BadRequest("La categoría ya está inactiva.");
-                }
-
-                return Ok("La categoría se desactivó correctamente.");
+                return NotFound("La categoría no existe.");
             }
-            catch (UnauthorizedAccessException ex)
+
+            if (resultado == 2)
             {
-                return Unauthorized(ex.Message);
+                return BadRequest("La categoría ya está inactiva.");
             }
+
+            return Ok("La categoría se desactivó correctamente.");
         }
 
     }

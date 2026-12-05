@@ -129,9 +129,7 @@ namespace b2b_e_commerce_bll
             {
                 productos.TryGetValue(item.ProductoId, out var producto);
 
-                // de mom ento solo existe PrecioRegular, y es decimal, pero se redondea a 2 decimales para evitar problemas de precisión en cálculos de dinero.
-                // podemos agregar PrecioPyme cuando se agregue la acreditación PYME, y usarlo en lugar de PrecioRegular cuando corresponda.
-                var precio = producto == null ? 0m : Math.Round((decimal)producto.PrecioRegular, 2);
+                var precio = producto == null ? 0m : Math.Round(producto.PrecioRegular, 2);
 
                 respuesta.Items.Add(new RespuestaDeItemCarrito
                 {
