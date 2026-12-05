@@ -39,9 +39,6 @@ namespace b2b_e_commerce_api.Controladores
         [Route("items")]
         [Authorize(Roles = RolesConCarrito)]
         [ProducesResponseType(typeof(RespuestaDeCarrito), (int)HttpStatusCode.Created)]
-        [ProducesResponseType((int)HttpStatusCode.Conflict)]
-        [ProducesResponseType((int)HttpStatusCode.BadRequest)]
-        [ProducesResponseType((int)HttpStatusCode.NotFound)]
         public async Task<IActionResult> AgregarProductoAlCarrito([FromBody] SolicitudDeNuevoItemCarrito solicitud)
         {
             if (!ObjectId.TryParse(solicitud.ProductoId, out var id))
@@ -58,9 +55,6 @@ namespace b2b_e_commerce_api.Controladores
         [Route("items/{productoId}")]
         [Authorize(Roles = RolesConCarrito)]
         [ProducesResponseType(typeof(RespuestaDeCarrito), (int)HttpStatusCode.OK)]
-        [ProducesResponseType((int)HttpStatusCode.BadRequest)]
-        [ProducesResponseType((int)HttpStatusCode.NotFound)]
-        [ProducesResponseType((int)HttpStatusCode.Conflict)]
         public async Task<IActionResult> ReemplazarCantidad(string productoId, [FromBody] SolicitudDeItemCarrito solicitud)
         {
             if (string.IsNullOrWhiteSpace(productoId))
