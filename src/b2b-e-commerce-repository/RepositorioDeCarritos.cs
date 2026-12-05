@@ -7,9 +7,10 @@ namespace b2b_e_commerce_repository
 {
     public interface IRepositorioDeCarritos
     {
-        Task<Carrito> ObtenerCarritoPorUsuario(string usuarioId);
+        Task<Carrito?> ObtenerCarritoPorUsuario(string usuarioId);
         Task<long> ActualizarCantidadDeItem(string usuarioId, string productoId, int cantidad, DateTime fechaYHora);
-        Task<long> AgregarItem(string usuarioId, ItemCarrito item, int maximoDeItems, DateTime fechaYHora);
+        Task<Carrito?> AgregarItem(string usuarioId, ItemCarrito item, int maximoDeItems, DateTime fechaYHora);
+        Task<bool> CrearCarrito(Carrito carrito);
         Task<long> QuitarItem(string usuarioId, string productoId, DateTime fechaYHora);
         Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null);
     }
@@ -32,7 +33,7 @@ namespace b2b_e_commerce_repository
             _collection = client.GetDatabase(databaseName).GetCollection<Carrito>(COLLECTION_NAME);
         }
 
-        public async Task<Carrito> ObtenerCarritoPorUsuario(string usuarioId)
+        public async Task<Carrito?> ObtenerCarritoPorUsuario(string usuarioId)
         {
             var filter = Builders<Carrito>.Filter.Eq(c => c.Id, usuarioId);
 
@@ -45,45 +46,37 @@ namespace b2b_e_commerce_repository
         {
             var filter = Builders<Carrito>.Filter.Eq(c => c.Id, usuarioId);
             filter &= Builders<Carrito>.Filter.ElemMatch(c => c.Items, i => i.ProductoId == productoId);
-            var update = Builders<Carrito>.Update
-                .Set(c => c.Items.FirstMatchingElement().Cantidad, cantidad)
-                .Set(c => c.FechaModificacion, fechaYHora);
+            var update = Builders<Carrito>.Update.Set(c => c.Items.FirstMatchingElement().Cantidad, cantidad).Set(c => c.FechaModificacion, fechaYHora);
 
             var res = await _collection.UpdateOneAsync(filter, update);
 
             return res.MatchedCount;
         }
 
-        public async Task<long> AgregarItem(string usuarioId, ItemCarrito item, int maximoDeItems, DateTime fechaYHora)
+        public async Task<Carrito?> AgregarItem(string usuarioId, ItemCarrito item, int maximoDeItems, DateTime fechaYHora)
         {
-            var filter = Builders<Carrito>.Filter.Eq(c => c.Id, usuarioId);
-            filter &= Builders<Carrito>.Filter.Not(Builders<Carrito>.Filter.ElemMatch(c => c.Items, i => i.ProductoId == item.ProductoId));
-            filter &= Builders<Carrito>.Filter.SizeLt(c => c.Items, maximoDeItems);
-            var update = Builders<Carrito>.Update
-                .SetOnInsert(c => c.FechaCreacion, fechaYHora)
-                .Push(c => c.Items, item)
-                .Set(c => c.FechaModificacion, fechaYHora);
+            var filtroDeProducto = Builders<Carrito>.Filter.ElemMatch(c => c.Items, i => i.ProductoId == item.ProductoId);
+            var filtro = Builders<Carrito>.Filter.Eq(c => c.Id, usuarioId) & Builders<Carrito>.Filter.Not(filtroDeProducto) & Builders<Carrito>.Filter.SizeLt(c => c.Items, maximoDeItems);
 
-            try
-            {
-                // Upsert: crea el carrito con el item si no existe (_id = usuarioId, por lo que no puede duplicarse)
-                var res = await _collection.UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true });
+            var agregar = Builders<Carrito>.Update.Push(c => c.Items, item).Set(c => c.FechaModificacion, fechaYHora);
 
-                return res.UpsertedId != null ? 1 : res.ModifiedCount;
-            }
-            catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
-            {
-                return 0;
-            }
+            return await _collection.FindOneAndUpdateAsync(filtro, agregar, new FindOneAndUpdateOptions<Carrito> { ReturnDocument = ReturnDocument.After });
+        }
+
+        public async Task<bool> CrearCarrito(Carrito carrito)
+        {
+            var filtro = Builders<Carrito>.Filter.Eq(c => c.Id, carrito.Id);
+            var crear = Builders<Carrito>.Update.SetOnInsert(c => c.Items, carrito.Items).SetOnInsert(c => c.FechaCreacion, carrito.FechaCreacion).SetOnInsert(c => c.FechaModificacion, carrito.FechaModificacion);
+
+            var resultado = await _collection.UpdateOneAsync(filtro, crear, new UpdateOptions { IsUpsert = true });
+            return resultado.UpsertedId != null;
         }
 
         public async Task<long> QuitarItem(string usuarioId, string productoId, DateTime fechaYHora)
         {
             var filter = Builders<Carrito>.Filter.Eq(c => c.Id, usuarioId);
             filter &= Builders<Carrito>.Filter.ElemMatch(c => c.Items, i => i.ProductoId == productoId);
-            var update = Builders<Carrito>.Update
-                .PullFilter(c => c.Items, i => i.ProductoId == productoId)
-                .Set(c => c.FechaModificacion, fechaYHora);
+            var update = Builders<Carrito>.Update.PullFilter(c => c.Items, i => i.ProductoId == productoId).Set(c => c.FechaModificacion, fechaYHora);
 
             var res = await _collection.UpdateOneAsync(filter, update);
 

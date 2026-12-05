@@ -8,6 +8,7 @@ namespace b2b_e_commerce_bll
     {
         Task<RespuestaDeCarrito> ObtenerCarrito(string usuarioId);
         Task<RespuestaDeCarrito> AgregarProductoAlCarrito(string usuarioId, string productoId, int cantidad);
+        Task<RespuestaDeCarrito> ReemplazarCantidad(string usuarioId, string productoId, int cantidad);
         Task<RespuestaDeCarrito> QuitarProducto(string usuarioId, string productoId);
         Task VaciarCarrito(string usuarioId);
     }
@@ -37,9 +38,79 @@ namespace b2b_e_commerce_bll
 
         public async Task<RespuestaDeCarrito> AgregarProductoAlCarrito(string usuarioId, string productoId, int cantidad)
         {
-            // Validar que el usuario exista y esté activo para acceder a su carrito
             await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            await ValidarProductoYCantidad(productoId, cantidad);
 
+            var item = new ItemCarrito { ProductoId = productoId, Cantidad = cantidad };
+            var fechaActual = DateTime.UtcNow;
+            var maximoDeItems = Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO;
+            var actualizado = await _repositorioDeCarritos.AgregarItem(usuarioId, item, maximoDeItems, fechaActual);
+            if (actualizado != null)
+            {
+                return await ConstruirRespuesta(actualizado);
+            }
+
+            var existente = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
+            if (existente == null)
+            {
+                var nuevo = new Carrito
+                {
+                    Id = usuarioId,
+                    Items = [item],
+                    FechaCreacion = fechaActual,
+                    FechaModificacion = fechaActual
+                };
+
+                if (await _repositorioDeCarritos.CrearCarrito(nuevo))
+                {
+                    return await ConstruirRespuesta(nuevo);
+                }
+
+                // Otra solicitud creó el carrito mientras se intentaba la primera inserción.
+                actualizado = await _repositorioDeCarritos.AgregarItem(usuarioId, item, maximoDeItems, fechaActual);
+                if (actualizado != null)
+                {
+                    return await ConstruirRespuesta(actualizado);
+                }
+
+                existente = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
+            }
+
+            if (existente?.Items.Any(i => i.ProductoId == productoId) == true)
+            {
+                throw new ConflictoDeCarritoException("El producto ya está en el carrito.");
+            }
+
+            if (existente?.Items.Count >= maximoDeItems)
+            {
+                throw new ConflictoDeCarritoException($"El carrito admite como máximo {maximoDeItems} productos distintos.");
+            }
+
+            throw new ConflictoDeCarritoException("El carrito cambió durante la operación. Inténtalo nuevamente.");
+        }
+
+        public async Task<RespuestaDeCarrito> ReemplazarCantidad(string usuarioId, string productoId, int cantidad)
+        {
+            await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            var carrito = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
+
+            if (carrito?.Items.Any(item => item.ProductoId == productoId) != true)
+            {
+                throw new ItemDeCarritoNoEncontradoException();
+            }
+
+            await ValidarProductoYCantidad(productoId, cantidad);
+
+            if (await _repositorioDeCarritos.ActualizarCantidadDeItem(usuarioId, productoId, cantidad, DateTime.UtcNow) == 0)
+            {
+                throw new ItemDeCarritoNoEncontradoException();
+            }
+
+            return await ConstruirRespuesta(await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId));
+        }
+
+        private async Task ValidarProductoYCantidad(string productoId, int cantidad)
+        {
             if (cantidad < 1 || cantidad > Constantes.MAXIMO_CANTIDAD_POR_PRODUCTO)
             {
                 throw new CarritoInvalidoException($"La cantidad debe estar entre 1 y {Constantes.MAXIMO_CANTIDAD_POR_PRODUCTO}.");
@@ -56,41 +127,6 @@ namespace b2b_e_commerce_bll
             {
                 throw new ExistenciasInsuficientesException($"Solo hay {producto.Existencias} unidades disponibles de este producto.");
             }
-
-            var fechaYHora = DateTime.UtcNow;
-            var carrito = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
-            var yaExiste = carrito != null && carrito.Items.Any(i => i.ProductoId == productoId);
-
-            long modificados = yaExiste
-                ? await _repositorioDeCarritos.ActualizarCantidadDeItem(usuarioId, productoId, cantidad, fechaYHora)
-                : await _repositorioDeCarritos.AgregarItem(usuarioId, new ItemCarrito { ProductoId = productoId, Cantidad = cantidad }, Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO, fechaYHora);
-
-            if (modificados == 0)
-            {
-                var carritoActual = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
-
-                if (carritoActual != null && carritoActual.Items.Any(i => i.ProductoId == productoId))
-                {
-                    modificados = await _repositorioDeCarritos.ActualizarCantidadDeItem(usuarioId, productoId, cantidad, fechaYHora);
-                }
-                else if (carritoActual != null && carritoActual.Items.Count >= Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO)
-                {
-                    throw new CarritoInvalidoException($"El carrito admite como máximo {Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO} productos distintos.");
-                }
-                else
-                {
-                    modificados = await _repositorioDeCarritos.AgregarItem(usuarioId, new ItemCarrito { ProductoId = productoId, Cantidad = cantidad }, Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO, fechaYHora);
-                }
-
-                if (modificados == 0)
-                {
-                    throw new CarritoInvalidoException("No se pudo actualizar el carrito. Inténtalo nuevamente.");
-                }
-            }
-
-            var res = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
-
-            return await ConstruirRespuesta(res);
         }
 
         public async Task<RespuestaDeCarrito> QuitarProducto(string usuarioId, string productoId)
@@ -113,7 +149,7 @@ namespace b2b_e_commerce_bll
             await _repositorioDeCarritos.EliminarCarritoDeUsuario(usuarioId);
         }
 
-        private async Task<RespuestaDeCarrito> ConstruirRespuesta(Carrito carrito)
+        private async Task<RespuestaDeCarrito> ConstruirRespuesta(Carrito? carrito)
         {
             var respuesta = new RespuestaDeCarrito();
 
@@ -122,8 +158,7 @@ namespace b2b_e_commerce_bll
                 return respuesta;
             }
 
-            var productos = (await _repositorioDeProductos.ObtenerProductosPorIds(carrito.Items.Select(i => i.ProductoId)))
-                .ToDictionary(p => p.Id);
+            var productos = (await _repositorioDeProductos.ObtenerProductosPorIds(carrito.Items.Select(i => i.ProductoId))).ToDictionary(p => p.Id);
 
             foreach (var item in carrito.Items)
             {
