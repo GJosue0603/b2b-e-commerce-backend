@@ -45,7 +45,8 @@ Ejecutar los siguientes comandos desde la **raíz del repositorio**, donde se en
    AWS:
      ServiceURL: "http://localhost:4567"
      Region: "us-east-1"
-     QueueName: "cola-correos"
+     SQS:
+       QueueColaCorreos: "cola-correos"
    SMTP:
      Host: "localhost"
      Port: 1025

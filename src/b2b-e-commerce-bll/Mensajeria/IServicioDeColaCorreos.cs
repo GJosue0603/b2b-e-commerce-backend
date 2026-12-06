@@ -24,7 +24,7 @@ namespace b2b_e_commerce_bll.Mensajeria
 
         public async Task PublicarCorreoAsync(MensajeDeCorreo mensaje, CancellationToken cancellationToken = default)
         {
-            var nombreCola = _configuration["AWS:QueueName"];
+            var nombreCola = _configuration["AWS:SQS:QueueColaCorreos"];
 
             if (string.IsNullOrWhiteSpace(nombreCola))
             {

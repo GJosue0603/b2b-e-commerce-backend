@@ -150,12 +150,15 @@ Mongo:
 AWS:
   ServiceURL: "http://localhost:4567"
   Region: "us-east-1"
-  QueueName: "cola-correos"
+  SQS:
+    QueueColaCorreos: "cola-correos"
 ```
 
 **Importante:** el secreto JWT debe ser real y seguro, con **al menos 32 bytes UTF-8**; la cadena mostrada es solo un marcador. Para MongoDB Atlas, verifica credenciales, permisos y que tu IP esté autorizada en el acceso de red del proyecto. No habilites acceso global sin autorización.
 
 La aplicación carga primero `appSettings.yaml.token`, después `appSettings.yaml` y finalmente variables de entorno. Los valores locales y las variables de entorno prevalecen sobre la plantilla. No modifiques la plantilla versionada para insertar secretos.
+
+La API y el Email Worker obtienen el nombre de la cola de `AWS:SQS:QueueColaCorreos`. La variable de entorno equivalente es `AWS__SQS__QueueColaCorreos`.
 
 ### 3. Configurar el Email Worker
 
@@ -174,7 +177,8 @@ Logging:
 AWS:
   ServiceURL: "http://localhost:4567"
   Region: "us-east-1"
-  QueueName: "cola-correos"
+  SQS:
+    QueueColaCorreos: "cola-correos"
 
 SMTP:
   Host: "smtp.gmail.com"
