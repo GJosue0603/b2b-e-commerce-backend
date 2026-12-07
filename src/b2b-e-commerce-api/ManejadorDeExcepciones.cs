@@ -9,16 +9,17 @@ public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logge
     {
         var estado = excepcion switch
         {
-            CarritoInvalidoException or CategoriaInvalidaException or CodigoVerificacionExpiradoException or CodigoVerificacionInvalidoException or CodigoVerificacionNoExpiradoException => StatusCodes.Status400BadRequest,
+            CarritoInvalidoException or CategoriaInvalidaException or CodigoVerificacionExpiradoException or CodigoVerificacionInvalidoException or CodigoVerificacionNoExpiradoException or SolicitudPymeInvalidaException => StatusCodes.Status400BadRequest,
             CredencialesInvalidasException => StatusCodes.Status401Unauthorized,
             AccesoDenegadoException => StatusCodes.Status403Forbidden,
             ProductoNoEncontradoException or RegistroPendienteNoEncontradoException or ItemDeCarritoNoEncontradoException => StatusCodes.Status404NotFound,
-            ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException => StatusCodes.Status409Conflict,
+            ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException or SolicitudPymePendienteException => StatusCodes.Status409Conflict,
+            ConstanciaPymeDemasiadoGrandeException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => StatusCodes.Status413PayloadTooLarge,
             LimiteIntentosExcedidoException => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError
         };
 
-        var mensaje = excepcion.Message;
+        var mensaje = excepcion is BadHttpRequestException ? "La solicitud supera el tamaño permitido." : excepcion.Message;
         if (estado == StatusCodes.Status500InternalServerError)
         {
             logger.LogError("Error de tipo {TipoExcepcion} en la solicitud {SolicitudId}.", excepcion.GetType().Name, contexto.TraceIdentifier);

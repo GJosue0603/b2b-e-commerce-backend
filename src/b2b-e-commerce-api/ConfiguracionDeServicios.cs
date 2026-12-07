@@ -122,6 +122,7 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IServicioDeProductos, ServicioDeProductos>();
             servicios.AddScoped<IServicioDeCategorias, ServicioDeCategorias>();
             servicios.AddScoped<IServicioDeCarrito, ServicioDeCarrito>();
+            servicios.AddScoped<IServicioDeSolicitudesPyme, ServicioDeSolicitudesPyme>();
             servicios.AddScoped<IServicioDeValidacionDeUsuarios, ServicioDeValidacionDeUsuarios>();
 
             // Repositorios
@@ -137,6 +138,8 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IRepositorioDeProductos, RepositorioDeProductos>();
             servicios.AddScoped<IRepositorioDeCategorias, RepositorioDeCategorias>();
             servicios.AddScoped<IRepositorioDeCarritos, RepositorioDeCarritos>();
+            servicios.AddScoped<IRepositorioDeSolicitudesPyme, RepositorioDeSolicitudesPyme>();
+            servicios.AddScoped<IRepositorioDeAcreditacionesPyme, RepositorioDeAcreditacionesPyme>();
 
             return servicios;
         }

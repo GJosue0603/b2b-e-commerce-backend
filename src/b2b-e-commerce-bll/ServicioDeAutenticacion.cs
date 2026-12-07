@@ -170,7 +170,7 @@ namespace b2b_e_commerce_bll
                 Rol = UtilidadesEnums.ObtenerDescripcionEnBaseAlValor(RolUsuario.Comprador),
                 Activo = true,
                 FechaCreacion = fechaYHora,
-                FechaActualizacion = fechaYHora
+                FechaModificacion = fechaYHora
             };
 
             using var sesion = await _mongoClient.StartSessionAsync();

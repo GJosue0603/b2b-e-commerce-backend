@@ -1,0 +1,157 @@
+using Amazon.S3;
+using Amazon.S3.Model;
+using b2b_e_commerce_models;
+using b2b_e_commerce_models.Enum;
+using b2b_e_commerce_repository;
+using b2b_e_commerce_utilities.Excepciones;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
+using MongoDB.Driver;
+
+namespace b2b_e_commerce_bll
+{
+    public interface IServicioDeSolicitudesPyme
+    {
+        Task<RespuestaDeCreacionDeSolicitudPyme> CrearSolicitud(string usuarioId, string nombreEmpresa, string identificacionEmpresa, string? observaciones, Stream constancia);
+        Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
+    }
+
+    public class ServicioDeSolicitudesPyme : IServicioDeSolicitudesPyme
+    {
+        private readonly IRepositorioDeSolicitudesPyme _repositorioDeSolicitudesPyme;
+        private readonly IServicioDeValidacionDeUsuarios _servicioDeValidacionDeUsuarios;
+        private readonly IAmazonS3 _s3;
+        private readonly IConfiguration _configuracion;
+        private readonly ILogger<ServicioDeSolicitudesPyme> _logger;
+
+        public ServicioDeSolicitudesPyme(IRepositorioDeSolicitudesPyme repositorioDeSolicitudesPyme, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IAmazonS3 s3, IConfiguration configuracion, ILogger<ServicioDeSolicitudesPyme> logger)
+        {
+            _repositorioDeSolicitudesPyme = repositorioDeSolicitudesPyme;
+            _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
+            _s3 = s3;
+            _configuracion = configuracion;
+            _logger = logger;
+        }
+
+        public async Task<RespuestaDeCreacionDeSolicitudPyme> CrearSolicitud(string usuarioId, string nombreEmpresa, string identificacionEmpresa, string? observaciones, Stream constancia)
+        {
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.COMPRADOR);
+            if (string.IsNullOrWhiteSpace(nombreEmpresa) || string.IsNullOrWhiteSpace(identificacionEmpresa))
+            {
+                throw new SolicitudPymeInvalidaException("El nombre y la identificación de la empresa son obligatorios.");
+            }
+
+            if (!constancia.CanSeek || constancia.Length < 5)
+            {
+                throw new SolicitudPymeInvalidaException("La constancia debe ser un archivo PDF.");
+            }
+
+            if (constancia.Length > Constantes.MAXIMO_BYTES_CONSTANCIA_PYME)
+            {
+                throw new ConstanciaPymeDemasiadoGrandeException();
+            }
+
+            constancia.Position = 0;
+            var encabezado = new byte[5];
+            await constancia.ReadExactlyAsync(encabezado);
+            if (!encabezado.AsSpan().SequenceEqual("%PDF-"u8))
+            {
+                throw new SolicitudPymeInvalidaException("La constancia debe ser un archivo PDF.");
+            }
+
+            constancia.Position = 0;
+            var solicitudPendiente = await _repositorioDeSolicitudesPyme.ObtenerSolicitudPendientePorUsuario(usuario.Id);
+            if (solicitudPendiente != null)
+            {
+                throw new SolicitudPymePendienteException();
+            }
+
+            var bucket = _configuracion["AWS:S3:BucketDocumentosPyme"];
+            if (string.IsNullOrWhiteSpace(bucket) || string.Equals(bucket, _configuracion["AWS:S3:BucketImagenesProductos"], StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("El bucket de documentos PYME debe estar configurado y ser independiente del bucket de imágenes.");
+            }
+
+            var solicitudId = ObjectId.GenerateNewId().ToString();
+            var fecha = DateTime.UtcNow;
+            var solicitud = new SolicitudPyme
+            {
+                Id = solicitudId,
+                UsuarioId = usuario.Id,
+                NombreEmpresa = nombreEmpresa.Trim(),
+                IdentificacionEmpresa = identificacionEmpresa.Trim(),
+                Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim(),
+                ClaveConstancia = $"solicitudes/{solicitudId}.pdf",
+                FechaCreacion = fecha,
+                FechaModificacion = fecha,
+                CreadoPor = new Colaborador { Id = usuario.Id, Nombre = usuario.Nombre, Rol = usuario.Rol }
+            };
+
+            var carga = new PutObjectRequest
+            {
+                BucketName = bucket,
+                Key = solicitud.ClaveConstancia,
+                ContentType = "application/pdf",
+                InputStream = constancia,
+                AutoCloseStream = false
+            };
+
+            try
+            {
+                await _s3.PutObjectAsync(carga);
+            }
+            catch
+            {
+                await LimpiarConstancia(bucket, solicitud.ClaveConstancia, solicitudId);
+                throw;
+            }
+
+            try
+            {
+                await _repositorioDeSolicitudesPyme.InsertarSolicitud(solicitud);
+            }
+            catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+            {
+                await LimpiarConstancia(bucket, solicitud.ClaveConstancia, solicitudId);
+                throw new SolicitudPymePendienteException();
+            }
+            catch
+            {
+                // La escritura puede haberse confirmado aunque MongoDB no haya devuelto respuesta.
+                _logger.LogWarning("Resultado incierto al registrar la solicitud PYME {SolicitudId}. Se conserva su constancia.", solicitudId);
+                throw;
+            }
+
+            return new RespuestaDeCreacionDeSolicitudPyme { Id = solicitudId, Estado = solicitud.Estado, FechaCreacion = solicitud.FechaCreacion };
+        }
+
+        public async Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina)
+        {
+            await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
+            if (numeroDePagina < 1 || cantidadPorPagina < 1 || cantidadPorPagina > 100 || ((long)numeroDePagina - 1) * cantidadPorPagina > int.MaxValue)
+            {
+                throw new SolicitudPymeInvalidaException("La paginación debe indicar una página válida y entre 1 y 100 solicitudes por página.");
+            }
+
+            if (estado.HasValue && !Enum.IsDefined(estado.Value))
+            {
+                throw new SolicitudPymeInvalidaException("El estado de solicitud PYME no es válido.");
+            }
+
+            return await _repositorioDeSolicitudesPyme.ObtenerSolicitudes(estado, numeroDePagina, cantidadPorPagina);
+        }
+
+        private async Task LimpiarConstancia(string bucket, string clave, string solicitudId)
+        {
+            try
+            {
+                await _s3.DeleteObjectAsync(bucket, clave);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("No se pudo limpiar la constancia de la solicitud PYME {SolicitudId}. Tipo de error: {TipoExcepcion}.", solicitudId, ex.GetType().Name);
+            }
+        }
+    }
+}
