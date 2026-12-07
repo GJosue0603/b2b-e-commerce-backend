@@ -25,7 +25,7 @@ namespace b2b_e_commerce_email_worker
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             string? urlCola = null;
-            var nombreCola = _configuration["AWS:QueueName"];
+            var nombreCola = _configuration["AWS:SQS:QueueColaCorreos"];
             if (string.IsNullOrWhiteSpace(nombreCola))
             {
                 throw new InvalidOperationException("No se configuró el nombre de la cola SQS.");

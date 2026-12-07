@@ -7,7 +7,9 @@ services:
     ports:
       - "4567:4566"
     environment:
-      - SERVICES=sqs
+      - SERVICES=sqs,s3
       - AWS_DEFAULT_REGION=us-east-1
       - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN:?LOCALSTACK_AUTH_TOKEN is required}
       - LOCALSTACK_SSL_NO_VERIFY=1
+      - S3_BUCKET_DOCUMENTOS_PYME=${AWS__S3__BucketDocumentosPyme:-b2b-documentos-pyme}
+      - S3_BUCKET_IMAGENES_PRODUCTOS=${AWS__S3__BucketImagenesProductos:-b2b-imagenes-productos}

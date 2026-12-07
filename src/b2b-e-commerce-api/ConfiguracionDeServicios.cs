@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
 using Amazon.SQS;
+using Amazon.S3;
 using Amazon.Runtime;
 using b2b_e_commerce_bll.Mensajeria;
 using System.Text;
@@ -96,12 +97,33 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IServicioDeColaCorreos, ServicioDeColaCorreos>();
             #endregion
 
+            servicios.AddSingleton<IAmazonS3>(_ =>
+            {
+                var region = configuracion["AWS:Region"];
+                var serviceUrl = configuracion["AWS:ServiceURL"];
+                if (string.IsNullOrWhiteSpace(region) || !Uri.TryCreate(serviceUrl, UriKind.Absolute, out var endpoint) || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps) || (!endpoint.IsLoopback && endpoint.Host != "localstack"))
+                {
+                    throw new InvalidOperationException("AWS:ServiceURL debe apuntar a LocalStack y AWS:Region debe estar configurada.");
+                }
+
+                var s3Config = new AmazonS3Config
+                {
+                    ServiceURL = endpoint.AbsoluteUri,
+                    AuthenticationRegion = region,
+                    ForcePathStyle = true
+                };
+
+                return new AmazonS3Client(new BasicAWSCredentials("test", "test"), s3Config);
+            });
+
             // Servicios
             servicios.AddScoped<IServicioDeUsuarios, ServicioDeUsuarios>();
             servicios.AddScoped<IServicioDeAutenticacion, ServicioDeAutenticacion>();
             servicios.AddScoped<IServicioDeProductos, ServicioDeProductos>();
             servicios.AddScoped<IServicioDeCategorias, ServicioDeCategorias>();
             servicios.AddScoped<IServicioDeCarrito, ServicioDeCarrito>();
+            servicios.AddScoped<IServicioDeSolicitudesPyme, ServicioDeSolicitudesPyme>();
+            servicios.AddScoped<IServicioDeAcreditacionesPyme, ServicioDeAcreditacionesPyme>();
             servicios.AddScoped<IServicioDeValidacionDeUsuarios, ServicioDeValidacionDeUsuarios>();
 
             // Repositorios
@@ -117,6 +139,8 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IRepositorioDeProductos, RepositorioDeProductos>();
             servicios.AddScoped<IRepositorioDeCategorias, RepositorioDeCategorias>();
             servicios.AddScoped<IRepositorioDeCarritos, RepositorioDeCarritos>();
+            servicios.AddScoped<IRepositorioDeSolicitudesPyme, RepositorioDeSolicitudesPyme>();
+            servicios.AddScoped<IRepositorioDeAcreditacionesPyme, RepositorioDeAcreditacionesPyme>();
 
             return servicios;
         }

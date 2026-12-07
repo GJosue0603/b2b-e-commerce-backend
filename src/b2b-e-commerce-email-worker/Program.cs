@@ -38,7 +38,7 @@ static void ValidarConfiguracion(IConfiguration configuracion)
     [
         "AWS:ServiceURL",
         "AWS:Region",
-        "AWS:QueueName",
+        "AWS:SQS:QueueColaCorreos",
         "SMTP:Host",
         "SMTP:SenderEmail",
         "SMTP:SenderName",

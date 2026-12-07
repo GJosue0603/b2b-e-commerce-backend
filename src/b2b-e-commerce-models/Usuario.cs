@@ -19,6 +19,6 @@ namespace b2b_e_commerce_models
         public string Rol { get; set; }
         public bool Activo { get; set; }
         public DateTime FechaCreacion { get; set; }
-        public DateTime FechaActualizacion { get; set; }
+        public DateTime FechaModificacion { get; set; }
     }
 }

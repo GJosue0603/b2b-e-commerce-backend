@@ -1,5 +1,8 @@
 using b2b_e_commerce_api;
 using b2b_e_commerce_bll.JWT;
+using b2b_e_commerce_models.Enum;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -25,6 +28,17 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<TransformadorSeguridadBearer>();
+    options.CreateSchemaReferenceId = tipo => (Nullable.GetUnderlyingType(tipo.Type) ?? tipo.Type) == typeof(EstadoSolicitudPyme) ? null : OpenApiOptions.CreateDefaultSchemaReferenceId(tipo);
+    options.AddSchemaTransformer((esquema, contexto, _) =>
+    {
+        if ((Nullable.GetUnderlyingType(contexto.JsonTypeInfo.Type) ?? contexto.JsonTypeInfo.Type) == typeof(EstadoSolicitudPyme))
+        {
+            esquema.Type = JsonSchemaType.String;
+            esquema.Enum = esquema.Enum?.Where(valor => valor != null).ToList();
+        }
+
+        return Task.CompletedTask;
+    });
 });
 
 // Registrar Dependencias

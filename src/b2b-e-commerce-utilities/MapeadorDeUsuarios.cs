@@ -17,7 +17,7 @@ namespace b2b_e_commerce_utilities
                 Rol = usuario.Rol,
                 Activo = usuario.Activo,
                 FechaCreacion = usuario.FechaCreacion,
-                FechaActualizacion = usuario.FechaActualizacion
+                FechaModificacion = usuario.FechaModificacion
             };
         }
     }

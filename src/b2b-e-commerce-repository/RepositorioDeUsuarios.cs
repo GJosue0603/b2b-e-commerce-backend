@@ -68,7 +68,7 @@ namespace b2b_e_commerce_repository
                 Activo = usuario.Activo,
                 Rol = usuario.Rol,
                 FechaCreacion = usuario.FechaCreacion,
-                FechaActualizacion = usuario.FechaActualizacion
+                FechaModificacion = usuario.FechaModificacion
             });
 
             var ordenar = Builders<Usuario>.Sort.Descending(u => u.FechaCreacion).Descending(u => u.Apellido1).Descending(u => u.Id);
