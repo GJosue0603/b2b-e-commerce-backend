@@ -15,6 +15,8 @@ namespace b2b_e_commerce_bll
     {
         Task<RespuestaDeCreacionDeSolicitudPyme> CrearSolicitud(string usuarioId, string nombreEmpresa, string identificacionEmpresa, string? observaciones, Stream constancia);
         Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
+        Task<RespuestaDeSolicitudPyme> ObtenerSolicitud(string usuarioId, string solicitudId);
+        Task<Stream> DescargarConstancia(string usuarioId, string solicitudId);
     }
 
     public class ServicioDeSolicitudesPyme : IServicioDeSolicitudesPyme
@@ -67,11 +69,7 @@ namespace b2b_e_commerce_bll
                 throw new SolicitudPymePendienteException();
             }
 
-            var bucket = _configuracion["AWS:S3:BucketDocumentosPyme"];
-            if (string.IsNullOrWhiteSpace(bucket) || string.Equals(bucket, _configuracion["AWS:S3:BucketImagenesProductos"], StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("El bucket de documentos PYME debe estar configurado y ser independiente del bucket de imágenes.");
-            }
+            var bucket = ObtenerBucketDeDocumentos();
 
             var solicitudId = ObjectId.GenerateNewId().ToString();
             var fecha = DateTime.UtcNow;
@@ -140,6 +138,71 @@ namespace b2b_e_commerce_bll
             }
 
             return await _repositorioDeSolicitudesPyme.ObtenerSolicitudes(estado, numeroDePagina, cantidadPorPagina);
+        }
+
+        public async Task<RespuestaDeSolicitudPyme> ObtenerSolicitud(string usuarioId, string solicitudId)
+        {
+            var solicitud = await ObtenerSolicitudAutorizada(usuarioId, solicitudId);
+            return new RespuestaDeSolicitudPyme
+            {
+                Id = solicitud.Id,
+                NombreEmpresa = solicitud.NombreEmpresa,
+                IdentificacionEmpresa = solicitud.IdentificacionEmpresa,
+                Observaciones = solicitud.Observaciones,
+                Estado = solicitud.Estado,
+                MotivoRechazo = solicitud.MotivoRechazo,
+                FechaCreacion = solicitud.FechaCreacion
+            };
+        }
+
+        public async Task<Stream> DescargarConstancia(string usuarioId, string solicitudId)
+        {
+            var solicitud = await ObtenerSolicitudAutorizada(usuarioId, solicitudId);
+            var bucket = ObtenerBucketDeDocumentos();
+            try
+            {
+                var respuesta = await _s3.GetObjectAsync(bucket, solicitud.ClaveConstancia);
+                // El resultado HTTP cierra el flujo de S3 al terminar la descarga.
+                return respuesta.ResponseStream;
+            }
+            catch (AmazonS3Exception ex) when (ex.ErrorCode is "NoSuchKey" or "NotFound")
+            {
+                throw new SolicitudPymeNoEncontradaException("No se encontró la constancia PYME.");
+            }
+        }
+
+        private async Task<SolicitudPyme> ObtenerSolicitudAutorizada(string usuarioId, string solicitudId)
+        {
+            if (!ObjectId.TryParse(solicitudId, out _))
+            {
+                throw new SolicitudPymeInvalidaException("El identificador de la solicitud PYME no es válido.");
+            }
+
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            if (usuario.Rol is not (Constantes.COMPRADOR or Constantes.ADMINISTRADOR))
+            {
+                throw new AccesoDenegadoException();
+            }
+
+            var titularId = usuario.Rol == Constantes.COMPRADOR ? usuario.Id : null;
+            var solicitud = await _repositorioDeSolicitudesPyme.ObtenerSolicitudPorId(solicitudId, titularId);
+            if (solicitud == null)
+            {
+                throw new SolicitudPymeNoEncontradaException();
+            }
+
+            return solicitud;
+        }
+
+        private string ObtenerBucketDeDocumentos()
+        {
+            var bucket = _configuracion["AWS:S3:BucketDocumentosPyme"];
+            if (string.IsNullOrWhiteSpace(bucket) || string.Equals(bucket, _configuracion["AWS:S3:BucketImagenesProductos"], StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("El bucket de documentos PYME debe estar configurado y ser independiente del bucket de imágenes.");
+            }
+
+            return bucket;
         }
 
         private async Task LimpiarConstancia(string bucket, string clave, string solicitudId)

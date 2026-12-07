@@ -13,6 +13,7 @@ namespace b2b_e_commerce_api.Controladores
     [Produces("application/json")]
     public class ControladorDeSolicitudesPyme : Controller
     {
+        private const string ROLES_CON_ACCESO_A_SOLICITUD = Constantes.COMPRADOR + "," + Constantes.ADMINISTRADOR;
         private readonly IServicioDeSolicitudesPyme _servicioDeSolicitudesPyme;
 
         public ControladorDeSolicitudesPyme(IServicioDeSolicitudesPyme servicioDeSolicitudesPyme)
@@ -56,6 +57,39 @@ namespace b2b_e_commerce_api.Controladores
 
             var respuesta = await _servicioDeSolicitudesPyme.ObtenerSolicitudes(usuarioId, estado, numeroDePagina, cantidadPorPagina);
             return Ok(respuesta);
+        }
+
+        [HttpGet("{solicitudId}")]
+        [Authorize(Roles = ROLES_CON_ACCESO_A_SOLICITUD)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [ProducesResponseType(typeof(RespuestaDeSolicitudPyme), (int)HttpStatusCode.OK)]
+        public async Task<IActionResult> ObtenerSolicitud(string solicitudId)
+        {
+            var usuarioId = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (usuarioId == null)
+            {
+                return Unauthorized();
+            }
+
+            var respuesta = await _servicioDeSolicitudesPyme.ObtenerSolicitud(usuarioId, solicitudId);
+            return Ok(respuesta);
+        }
+
+        [HttpGet("{solicitudId}/constancia")]
+        [Authorize(Roles = ROLES_CON_ACCESO_A_SOLICITUD)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [Produces("application/pdf")]
+        [ProducesResponseType(typeof(FileStreamResult), (int)HttpStatusCode.OK)]
+        public async Task<IActionResult> DescargarConstancia(string solicitudId)
+        {
+            var usuarioId = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (usuarioId == null)
+            {
+                return Unauthorized();
+            }
+
+            var constancia = await _servicioDeSolicitudesPyme.DescargarConstancia(usuarioId, solicitudId);
+            return File(constancia, "application/pdf", "constancia-pyme.pdf");
         }
     }
 }

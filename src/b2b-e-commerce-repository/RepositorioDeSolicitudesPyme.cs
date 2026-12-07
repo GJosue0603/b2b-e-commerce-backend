@@ -8,7 +8,7 @@ namespace b2b_e_commerce_repository
     public interface IRepositorioDeSolicitudesPyme
     {
         Task InsertarSolicitud(SolicitudPyme solicitud);
-        Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId);
+        Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId, string? usuarioId = null);
         Task<SolicitudPyme?> ObtenerSolicitudPendientePorUsuario(string usuarioId);
         Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
     }
@@ -35,9 +35,15 @@ namespace b2b_e_commerce_repository
             return _coleccion.InsertOneAsync(solicitud);
         }
 
-        public async Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId)
+        public async Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId, string? usuarioId = null)
         {
-            return await _coleccion.Find(solicitud => solicitud.Id == solicitudId).FirstOrDefaultAsync();
+            var filtro = Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.Id, solicitudId);
+            if (usuarioId != null)
+            {
+                filtro &= Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.UsuarioId, usuarioId);
+            }
+
+            return await _coleccion.Find(filtro).FirstOrDefaultAsync();
         }
 
         public async Task<SolicitudPyme?> ObtenerSolicitudPendientePorUsuario(string usuarioId)
