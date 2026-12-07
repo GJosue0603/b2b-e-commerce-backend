@@ -45,9 +45,9 @@ namespace b2b_e_commerce_api.Controladores
         }
 
         [HttpGet]
-        [Authorize(Roles = Constantes.ADMINISTRADOR)]
+        [Authorize(Roles = ROLES_CON_ACCESO_A_SOLICITUD)]
         [ProducesResponseType(typeof(ResultadoPaginado<RespuestaDeSolicitudPyme>), (int)HttpStatusCode.OK)]
-        public async Task<IActionResult> ObtenerSolicitudes(EstadoSolicitudPyme? estado = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
+        public async Task<IActionResult> ObtenerSolicitudes(EstadoSolicitudPyme? estado = null, int numeroDePagina = 1, int cantidadPorPagina = 25, bool mias = false)
         {
             var usuarioId = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
             if (usuarioId == null)
@@ -55,7 +55,7 @@ namespace b2b_e_commerce_api.Controladores
                 return Unauthorized();
             }
 
-            var respuesta = await _servicioDeSolicitudesPyme.ObtenerSolicitudes(usuarioId, estado, numeroDePagina, cantidadPorPagina);
+            var respuesta = await _servicioDeSolicitudesPyme.ObtenerSolicitudes(usuarioId, estado, numeroDePagina, cantidadPorPagina, mias);
             return Ok(respuesta);
         }
 

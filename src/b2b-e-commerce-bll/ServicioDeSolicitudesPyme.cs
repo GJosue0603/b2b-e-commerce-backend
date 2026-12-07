@@ -14,7 +14,7 @@ namespace b2b_e_commerce_bll
     public interface IServicioDeSolicitudesPyme
     {
         Task<RespuestaDeCreacionDeSolicitudPyme> CrearSolicitud(string usuarioId, string nombreEmpresa, string identificacionEmpresa, string? observaciones, Stream constancia);
-        Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
+        Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina, bool mias);
         Task<RespuestaDeSolicitudPyme> ObtenerSolicitud(string usuarioId, string solicitudId);
         Task<Stream> DescargarConstancia(string usuarioId, string solicitudId);
         Task<RespuestaDeSolicitudPyme> ResolverSolicitud(string usuarioId, string solicitudId, SolicitudDeResolucionPyme resolucion);
@@ -75,6 +75,8 @@ namespace b2b_e_commerce_bll
                 throw new SolicitudPymePendienteException();
             }
 
+            await ValidarQueNoTengaAcreditacionVigente(usuario.Id, DateTime.UtcNow);
+
             var bucket = ObtenerBucketDeDocumentos();
 
             var solicitudId = ObjectId.GenerateNewId().ToString();
@@ -113,12 +115,24 @@ namespace b2b_e_commerce_bll
 
             try
             {
-                await _repositorioDeSolicitudesPyme.InsertarSolicitud(solicitud);
+                using var sesion = await _mongoClient.StartSessionAsync();
+                await sesion.WithTransactionAsync(async (sesionActiva, _) =>
+                {
+                    // La inserción reclama el índice único de pendientes antes de comprobar la vigencia.
+                    await _repositorioDeSolicitudesPyme.InsertarSolicitud(solicitud, sesionActiva);
+                    await ValidarQueNoTengaAcreditacionVigente(solicitud.UsuarioId, DateTime.UtcNow, sesionActiva);
+                    return true;
+                });
             }
             catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
             {
                 await LimpiarConstancia(bucket, solicitud.ClaveConstancia, solicitudId);
                 throw new SolicitudPymePendienteException();
+            }
+            catch (AcreditacionPymeVigenteException)
+            {
+                await LimpiarConstancia(bucket, solicitud.ClaveConstancia, solicitudId);
+                throw;
             }
             catch
             {
@@ -130,9 +144,14 @@ namespace b2b_e_commerce_bll
             return new RespuestaDeCreacionDeSolicitudPyme { Id = solicitudId, Estado = solicitud.Estado, FechaCreacion = solicitud.FechaCreacion };
         }
 
-        public async Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina)
+        public async Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina, bool mias)
         {
-            await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            if (usuario.Rol != Constantes.ADMINISTRADOR && (!mias || usuario.Rol != Constantes.COMPRADOR))
+            {
+                throw new AccesoDenegadoException();
+            }
+
             if (numeroDePagina < 1 || cantidadPorPagina < 1 || cantidadPorPagina > 100 || ((long)numeroDePagina - 1) * cantidadPorPagina > int.MaxValue)
             {
                 throw new SolicitudPymeInvalidaException("La paginación debe indicar una página válida y entre 1 y 100 solicitudes por página.");
@@ -143,7 +162,9 @@ namespace b2b_e_commerce_bll
                 throw new SolicitudPymeInvalidaException("El estado de solicitud PYME no es válido.");
             }
 
-            return await _repositorioDeSolicitudesPyme.ObtenerSolicitudes(estado, numeroDePagina, cantidadPorPagina);
+            var titularId = mias ? usuario.Id : null;
+            var resultado = await _repositorioDeSolicitudesPyme.ObtenerSolicitudes(estado, numeroDePagina, cantidadPorPagina, titularId);
+            return resultado;
         }
 
         public async Task<RespuestaDeSolicitudPyme> ObtenerSolicitud(string usuarioId, string solicitudId)
@@ -231,6 +252,8 @@ namespace b2b_e_commerce_bll
                 }
 
                 var inicioDeVigencia = solicitud.FechaModificacion;
+                await ValidarQueNoTengaAcreditacionVigente(solicitud.UsuarioId, inicioDeVigencia, sesionActiva);
+
                 var acreditacion = new AcreditacionPyme
                 {
                     SolicitudId = solicitudId,
@@ -246,6 +269,15 @@ namespace b2b_e_commerce_bll
                 await _repositorioDeAcreditacionesPyme.InsertarAcreditacion(acreditacion, sesionActiva);
                 return solicitud;
             });
+        }
+
+        private async Task ValidarQueNoTengaAcreditacionVigente(string usuarioId, DateTime fechaUtc, IClientSessionHandle? sesion = null)
+        {
+            var acreditacion = await _repositorioDeAcreditacionesPyme.ObtenerAcreditacionVigente(usuarioId, fechaUtc, sesion);
+            if (acreditacion != null)
+            {
+                throw new AcreditacionPymeVigenteException();
+            }
         }
 
         private async Task<SolicitudPyme> ObtenerSolicitudAutorizada(string usuarioId, string solicitudId)

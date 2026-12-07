@@ -7,7 +7,7 @@ namespace b2b_e_commerce_repository
     public interface IRepositorioDeAcreditacionesPyme
     {
         Task InsertarAcreditacion(AcreditacionPyme acreditacion, IClientSessionHandle sesion);
-        Task<AcreditacionPyme?> ObtenerAcreditacionVigente(string usuarioId, DateTime fechaUtc);
+        Task<AcreditacionPyme?> ObtenerAcreditacionVigente(string usuarioId, DateTime fechaUtc, IClientSessionHandle? sesion = null);
     }
 
     public class RepositorioDeAcreditacionesPyme : IRepositorioDeAcreditacionesPyme
@@ -32,10 +32,11 @@ namespace b2b_e_commerce_repository
             return _coleccion.InsertOneAsync(sesion, acreditacion);
         }
 
-        public async Task<AcreditacionPyme?> ObtenerAcreditacionVigente(string usuarioId, DateTime fechaUtc)
+        public async Task<AcreditacionPyme?> ObtenerAcreditacionVigente(string usuarioId, DateTime fechaUtc, IClientSessionHandle? sesion = null)
         {
             var filtro = Builders<AcreditacionPyme>.Filter.Eq(acreditacion => acreditacion.UsuarioId, usuarioId) & Builders<AcreditacionPyme>.Filter.Lte(acreditacion => acreditacion.FechaInicioVigencia, fechaUtc) & Builders<AcreditacionPyme>.Filter.Gt(acreditacion => acreditacion.FechaFinVigencia, fechaUtc);
-            return await _coleccion.Find(filtro).SortByDescending(acreditacion => acreditacion.FechaFinVigencia).FirstOrDefaultAsync();
+            var consulta = sesion == null ? _coleccion.Find(filtro) : _coleccion.Find(sesion, filtro);
+            return await consulta.SortByDescending(acreditacion => acreditacion.FechaFinVigencia).FirstOrDefaultAsync();
         }
     }
 }

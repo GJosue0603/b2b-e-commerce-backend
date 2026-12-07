@@ -13,7 +13,7 @@ public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logge
             CredencialesInvalidasException => StatusCodes.Status401Unauthorized,
             AccesoDenegadoException => StatusCodes.Status403Forbidden,
             ProductoNoEncontradoException or RegistroPendienteNoEncontradoException or ItemDeCarritoNoEncontradoException or SolicitudPymeNoEncontradaException => StatusCodes.Status404NotFound,
-            ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException or SolicitudPymePendienteException or SolicitudPymeResueltaException => StatusCodes.Status409Conflict,
+            ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException or SolicitudPymePendienteException or SolicitudPymeResueltaException or AcreditacionPymeVigenteException => StatusCodes.Status409Conflict,
             ConstanciaPymeDemasiadoGrandeException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => StatusCodes.Status413PayloadTooLarge,
             LimiteIntentosExcedidoException => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status500InternalServerError

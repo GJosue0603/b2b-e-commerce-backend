@@ -7,11 +7,11 @@ namespace b2b_e_commerce_repository
 {
     public interface IRepositorioDeSolicitudesPyme
     {
-        Task InsertarSolicitud(SolicitudPyme solicitud);
+        Task InsertarSolicitud(SolicitudPyme solicitud, IClientSessionHandle sesion);
         Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId, string? usuarioId = null);
         Task<SolicitudPyme?> ObtenerSolicitudPendientePorUsuario(string usuarioId);
         Task<SolicitudPyme?> ResolverSolicitudPendiente(string solicitudId, EstadoSolicitudPyme estado, string? motivoRechazo, Colaborador administrador, DateTime fechaUtc, IClientSessionHandle? sesion = null);
-        Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
+        Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina, string? usuarioId);
     }
 
     public class RepositorioDeSolicitudesPyme : IRepositorioDeSolicitudesPyme
@@ -31,9 +31,9 @@ namespace b2b_e_commerce_repository
             _coleccion = cliente.GetDatabase(baseDeDatos).GetCollection<SolicitudPyme>(NOMBRE_COLECCION);
         }
 
-        public Task InsertarSolicitud(SolicitudPyme solicitud)
+        public Task InsertarSolicitud(SolicitudPyme solicitud, IClientSessionHandle sesion)
         {
-            return _coleccion.InsertOneAsync(solicitud);
+            return _coleccion.InsertOneAsync(sesion, solicitud);
         }
 
         public async Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId, string? usuarioId = null)
@@ -64,9 +64,13 @@ namespace b2b_e_commerce_repository
                 : await _coleccion.FindOneAndUpdateAsync(sesion, filtro, actualizacion, opciones);
         }
 
-        public async Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina)
+        public async Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina, string? usuarioId)
         {
             var filtro = estado.HasValue ? Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.Estado, estado.Value) : FilterDefinition<SolicitudPyme>.Empty;
+            if (usuarioId != null)
+            {
+                filtro &= Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.UsuarioId, usuarioId);
+            }
 
             var orden = Builders<SolicitudPyme>.Sort.Descending(solicitud => solicitud.FechaCreacion).Descending(solicitud => solicitud.Id);
             var omitir = checked((numeroDePagina - 1) * cantidadPorPagina);
