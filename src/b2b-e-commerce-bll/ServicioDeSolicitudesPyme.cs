@@ -17,20 +17,26 @@ namespace b2b_e_commerce_bll
         Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(string usuarioId, EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
         Task<RespuestaDeSolicitudPyme> ObtenerSolicitud(string usuarioId, string solicitudId);
         Task<Stream> DescargarConstancia(string usuarioId, string solicitudId);
+        Task<RespuestaDeSolicitudPyme> ResolverSolicitud(string usuarioId, string solicitudId, SolicitudDeResolucionPyme resolucion);
     }
 
     public class ServicioDeSolicitudesPyme : IServicioDeSolicitudesPyme
     {
+        private const int MESES_VIGENCIA_ACREDITACION_PYME = 6;
         private readonly IRepositorioDeSolicitudesPyme _repositorioDeSolicitudesPyme;
+        private readonly IRepositorioDeAcreditacionesPyme _repositorioDeAcreditacionesPyme;
         private readonly IServicioDeValidacionDeUsuarios _servicioDeValidacionDeUsuarios;
+        private readonly IMongoClient _mongoClient;
         private readonly IAmazonS3 _s3;
         private readonly IConfiguration _configuracion;
         private readonly ILogger<ServicioDeSolicitudesPyme> _logger;
 
-        public ServicioDeSolicitudesPyme(IRepositorioDeSolicitudesPyme repositorioDeSolicitudesPyme, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IAmazonS3 s3, IConfiguration configuracion, ILogger<ServicioDeSolicitudesPyme> logger)
+        public ServicioDeSolicitudesPyme(IRepositorioDeSolicitudesPyme repositorioDeSolicitudesPyme, IRepositorioDeAcreditacionesPyme repositorioDeAcreditacionesPyme, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IMongoClient mongoClient, IAmazonS3 s3, IConfiguration configuracion, ILogger<ServicioDeSolicitudesPyme> logger)
         {
             _repositorioDeSolicitudesPyme = repositorioDeSolicitudesPyme;
+            _repositorioDeAcreditacionesPyme = repositorioDeAcreditacionesPyme;
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
+            _mongoClient = mongoClient;
             _s3 = s3;
             _configuracion = configuracion;
             _logger = logger;
@@ -143,6 +149,11 @@ namespace b2b_e_commerce_bll
         public async Task<RespuestaDeSolicitudPyme> ObtenerSolicitud(string usuarioId, string solicitudId)
         {
             var solicitud = await ObtenerSolicitudAutorizada(usuarioId, solicitudId);
+            return ConstruirRespuesta(solicitud);
+        }
+
+        private static RespuestaDeSolicitudPyme ConstruirRespuesta(SolicitudPyme solicitud)
+        {
             return new RespuestaDeSolicitudPyme
             {
                 Id = solicitud.Id,
@@ -151,7 +162,8 @@ namespace b2b_e_commerce_bll
                 Observaciones = solicitud.Observaciones,
                 Estado = solicitud.Estado,
                 MotivoRechazo = solicitud.MotivoRechazo,
-                FechaCreacion = solicitud.FechaCreacion
+                FechaCreacion = solicitud.FechaCreacion,
+                FechaModificacion = solicitud.FechaModificacion
             };
         }
 
@@ -171,13 +183,74 @@ namespace b2b_e_commerce_bll
             }
         }
 
-        private async Task<SolicitudPyme> ObtenerSolicitudAutorizada(string usuarioId, string solicitudId)
+        public async Task<RespuestaDeSolicitudPyme> ResolverSolicitud(string usuarioId, string solicitudId, SolicitudDeResolucionPyme resolucion)
         {
-            if (!ObjectId.TryParse(solicitudId, out _))
+            ValidarIdDeSolicitud(solicitudId);
+            var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
+            var estado = resolucion.Estado switch
             {
-                throw new SolicitudPymeInvalidaException("El identificador de la solicitud PYME no es válido.");
+                DecisionDeSolicitudPyme.Aprobada => EstadoSolicitudPyme.Aprobada,
+                DecisionDeSolicitudPyme.Rechazada => EstadoSolicitudPyme.Rechazada,
+                _ => throw new SolicitudPymeInvalidaException("La resolución debe ser Aprobada o Rechazada.")
+            };
+            var motivoRechazo = estado == EstadoSolicitudPyme.Rechazada ? resolucion.MotivoRechazo?.Trim() : null;
+            if (estado == EstadoSolicitudPyme.Rechazada && string.IsNullOrWhiteSpace(motivoRechazo))
+            {
+                throw new SolicitudPymeInvalidaException("El motivo de rechazo es obligatorio.");
             }
 
+            var administrador = new Colaborador { Id = usuario.Id, Nombre = usuario.Nombre, Rol = usuario.Rol };
+            var fechaUtc = DateTime.UtcNow;
+            var actualizada = estado == EstadoSolicitudPyme.Aprobada
+                ? await AprobarSolicitud(solicitudId, administrador, fechaUtc)
+                : await _repositorioDeSolicitudesPyme.ResolverSolicitudPendiente(solicitudId, estado, motivoRechazo, administrador, fechaUtc);
+
+            if (actualizada != null)
+            {
+                return ConstruirRespuesta(actualizada);
+            }
+
+            var existente = await _repositorioDeSolicitudesPyme.ObtenerSolicitudPorId(solicitudId);
+            if (existente == null)
+            {
+                throw new SolicitudPymeNoEncontradaException();
+            }
+
+            throw new SolicitudPymeResueltaException();
+        }
+
+        private async Task<SolicitudPyme?> AprobarSolicitud(string solicitudId, Colaborador administrador, DateTime fechaUtc)
+        {
+            using var sesion = await _mongoClient.StartSessionAsync();
+            return await sesion.WithTransactionAsync(async (sesionActiva, _) =>
+            {
+                var solicitud = await _repositorioDeSolicitudesPyme.ResolverSolicitudPendiente(solicitudId, EstadoSolicitudPyme.Aprobada, null, administrador, fechaUtc, sesionActiva);
+                if (solicitud == null)
+                {
+                    return null;
+                }
+
+                var inicioDeVigencia = solicitud.FechaModificacion;
+                var acreditacion = new AcreditacionPyme
+                {
+                    SolicitudId = solicitudId,
+                    UsuarioId = solicitud.UsuarioId,
+                    NombreEmpresa = solicitud.NombreEmpresa,
+                    IdentificacionEmpresa = solicitud.IdentificacionEmpresa,
+                    FechaInicioVigencia = inicioDeVigencia,
+                    FechaFinVigencia = inicioDeVigencia.AddMonths(MESES_VIGENCIA_ACREDITACION_PYME),
+                    FechaCreacion = inicioDeVigencia,
+                    CreadoPor = administrador,
+                    FechaModificacion = inicioDeVigencia
+                };
+                await _repositorioDeAcreditacionesPyme.InsertarAcreditacion(acreditacion, sesionActiva);
+                return solicitud;
+            });
+        }
+
+        private async Task<SolicitudPyme> ObtenerSolicitudAutorizada(string usuarioId, string solicitudId)
+        {
+            ValidarIdDeSolicitud(solicitudId);
             var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
             if (usuario.Rol is not (Constantes.COMPRADOR or Constantes.ADMINISTRADOR))
             {
@@ -192,6 +265,14 @@ namespace b2b_e_commerce_bll
             }
 
             return solicitud;
+        }
+
+        private static void ValidarIdDeSolicitud(string solicitudId)
+        {
+            if (!ObjectId.TryParse(solicitudId, out _))
+            {
+                throw new SolicitudPymeInvalidaException("El identificador de la solicitud PYME no es válido.");
+            }
         }
 
         private string ObtenerBucketDeDocumentos()

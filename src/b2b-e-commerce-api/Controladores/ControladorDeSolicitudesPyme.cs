@@ -91,5 +91,20 @@ namespace b2b_e_commerce_api.Controladores
             var constancia = await _servicioDeSolicitudesPyme.DescargarConstancia(usuarioId, solicitudId);
             return File(constancia, "application/pdf", "constancia-pyme.pdf");
         }
+
+        [HttpPut("{solicitudId}/resolucion")]
+        [Authorize(Roles = Constantes.ADMINISTRADOR)]
+        [ProducesResponseType(typeof(RespuestaDeSolicitudPyme), (int)HttpStatusCode.OK)]
+        public async Task<IActionResult> ResolverSolicitud(string solicitudId, [FromBody] SolicitudDeResolucionPyme resolucion)
+        {
+            var usuarioId = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (usuarioId == null)
+            {
+                return Unauthorized();
+            }
+
+            var respuesta = await _servicioDeSolicitudesPyme.ResolverSolicitud(usuarioId, solicitudId, resolucion);
+            return Ok(respuesta);
+        }
     }
 }

@@ -10,6 +10,7 @@ namespace b2b_e_commerce_repository
         Task InsertarSolicitud(SolicitudPyme solicitud);
         Task<SolicitudPyme?> ObtenerSolicitudPorId(string solicitudId, string? usuarioId = null);
         Task<SolicitudPyme?> ObtenerSolicitudPendientePorUsuario(string usuarioId);
+        Task<SolicitudPyme?> ResolverSolicitudPendiente(string solicitudId, EstadoSolicitudPyme estado, string? motivoRechazo, Colaborador administrador, DateTime fechaUtc, IClientSessionHandle? sesion = null);
         Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina);
     }
 
@@ -52,6 +53,17 @@ namespace b2b_e_commerce_repository
             return await _coleccion.Find(filtro).FirstOrDefaultAsync();
         }
 
+        public async Task<SolicitudPyme?> ResolverSolicitudPendiente(string solicitudId, EstadoSolicitudPyme estado, string? motivoRechazo, Colaborador administrador, DateTime fechaUtc, IClientSessionHandle? sesion = null)
+        {
+            var filtro = Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.Id, solicitudId) & Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.Estado, EstadoSolicitudPyme.Pendiente);
+            var actualizacion = Builders<SolicitudPyme>.Update.Set(solicitud => solicitud.Estado, estado).Set(solicitud => solicitud.MotivoRechazo, motivoRechazo).Set(solicitud => solicitud.ModificadoPor, administrador).Set(solicitud => solicitud.FechaModificacion, fechaUtc);
+            var opciones = new FindOneAndUpdateOptions<SolicitudPyme> { ReturnDocument = ReturnDocument.After };
+
+            return sesion == null
+                ? await _coleccion.FindOneAndUpdateAsync(filtro, actualizacion, opciones)
+                : await _coleccion.FindOneAndUpdateAsync(sesion, filtro, actualizacion, opciones);
+        }
+
         public async Task<ResultadoPaginado<RespuestaDeSolicitudPyme>> ObtenerSolicitudes(EstadoSolicitudPyme? estado, int numeroDePagina, int cantidadPorPagina)
         {
             var filtro = estado.HasValue ? Builders<SolicitudPyme>.Filter.Eq(solicitud => solicitud.Estado, estado.Value) : FilterDefinition<SolicitudPyme>.Empty;
@@ -67,7 +79,8 @@ namespace b2b_e_commerce_repository
                 Observaciones = solicitud.Observaciones,
                 Estado = solicitud.Estado,
                 MotivoRechazo = solicitud.MotivoRechazo,
-                FechaCreacion = solicitud.FechaCreacion
+                FechaCreacion = solicitud.FechaCreacion,
+                FechaModificacion = solicitud.FechaModificacion
             });
 
             var solicitudesTask = _coleccion.Find(filtro).Sort(orden).Skip(omitir).Limit(cantidadPorPagina).Project(proyeccion).ToListAsync();

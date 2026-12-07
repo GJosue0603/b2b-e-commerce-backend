@@ -11,5 +11,6 @@ namespace b2b_e_commerce_models
         public EstadoSolicitudPyme Estado { get; set; }
         public string? MotivoRechazo { get; set; }
         public DateTime FechaCreacion { get; set; }
+        public DateTime FechaModificacion { get; set; }
     }
 }
