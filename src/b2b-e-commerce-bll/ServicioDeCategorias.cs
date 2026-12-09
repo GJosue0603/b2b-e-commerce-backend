@@ -1,4 +1,5 @@
 using b2b_e_commerce_models;
+using b2b_e_commerce_models.Enum;
 using b2b_e_commerce_repository;
 using b2b_e_commerce_utilities;
 using b2b_e_commerce_utilities.Excepciones;
@@ -8,10 +9,10 @@ namespace b2b_e_commerce_bll
     public interface IServicioDeCategorias
     {
         Task<Categoria?> ObtenerCategoriaPorId(string id);
-        Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
+        Task<ResultadoPaginado<RespuestaDeCategoria>> ObtenerListaDeCategorias(bool activo, int numeroDePagina, int cantidadPorPagina, string? usuarioId);
         Task<Categoria> InsertarCategoria(SolicitudDeCategoria solicitud, string usuarioId);
         Task<Categoria?> ModificarCategoria(string id, SolicitudDeCategoria solicitud, string usuarioId);
-        Task<int> DesactivarCategoria(string id, string usuarioId);
+        Task<ResultadoDeDesactivarCategoria> DesactivarCategoria(string id, string usuarioId);
     }
     public class ServicioDeCategorias : IServicioDeCategorias
     {
@@ -28,8 +29,13 @@ namespace b2b_e_commerce_bll
             return await _repositorioDeCategorias.ObtenerCategoriaPorId(id);
         }
 
-        public async Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
+        public async Task<ResultadoPaginado<RespuestaDeCategoria>> ObtenerListaDeCategorias(bool activo, int numeroDePagina, int cantidadPorPagina, string? usuarioId)
         {
+            if (!activo)
+            {
+                await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId ?? throw new CredencialesInvalidasException(), Constantes.ADMINISTRADOR);
+            }
+
             return await _repositorioDeCategorias.ObtenerListaDeCategorias(activo, numeroDePagina, cantidadPorPagina);
         }
 
@@ -89,7 +95,7 @@ namespace b2b_e_commerce_bll
             return await _repositorioDeCategorias.ModificarCategoria(id, categoria);
         }
 
-        public async Task<int> DesactivarCategoria(string id, string usuarioId)
+        public async Task<ResultadoDeDesactivarCategoria> DesactivarCategoria(string id, string usuarioId)
         {
             var usuario = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId, Constantes.ADMINISTRADOR);
 
@@ -104,22 +110,14 @@ namespace b2b_e_commerce_bll
 
             if (categoria != null)
             {
-                return 1;
+                return ResultadoDeDesactivarCategoria.Desactivada;
             }
 
             var categoriaExistente = await _repositorioDeCategorias.ObtenerCategoriaPorId(id);
 
-            if (categoriaExistente == null)
-            {
-                return 0;
-            }
-
-            if (!categoriaExistente.Activo)
-            {
-                return 2;
-            }
-
-            return 0;
+            return categoriaExistente == null
+                ? ResultadoDeDesactivarCategoria.NoEncontrada
+                : ResultadoDeDesactivarCategoria.YaInactiva;
         }
     }
 }

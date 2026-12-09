@@ -1,4 +1,5 @@
 using b2b_e_commerce_api;
+using b2b_e_commerce_api.Controladores;
 using b2b_e_commerce_bll.JWT;
 using b2b_e_commerce_models.Enum;
 using Microsoft.AspNetCore.OpenApi;
@@ -28,6 +29,55 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<TransformadorSeguridadBearer>();
+    options.AddOperationTransformer((operacion, contexto, _) =>
+    {
+        if (contexto.Description.ActionDescriptor is not Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor accion
+            || accion.ControllerTypeInfo.AsType() != typeof(ControladorDeProductos))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (accion.ActionName == nameof(ControladorDeProductos.AgregarImagenes))
+        {
+            operacion.RequestBody = new OpenApiRequestBody
+            {
+                Required = true,
+                Content = new Dictionary<string, OpenApiMediaType>
+                {
+                    ["multipart/form-data"] = new OpenApiMediaType
+                    {
+                        Schema = new OpenApiSchema
+                        {
+                            Type = JsonSchemaType.Object,
+                            Required = new HashSet<string> { "imagenes" },
+                            Properties = new Dictionary<string, IOpenApiSchema>
+                            {
+                                ["imagenes"] = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.Array,
+                                    Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
+        if (accion.ActionName == nameof(ControladorDeProductos.ObtenerImagen)
+            && operacion.Responses?.TryGetValue("200", out var respuesta) == true
+            && respuesta is OpenApiResponse respuestaDeImagen)
+        {
+            respuestaDeImagen.Content = new Dictionary<string, OpenApiMediaType>
+            {
+                ["image/jpeg"] = new OpenApiMediaType(),
+                ["image/png"] = new OpenApiMediaType(),
+                ["image/webp"] = new OpenApiMediaType()
+            };
+        }
+
+        return Task.CompletedTask;
+    });
     options.CreateSchemaReferenceId = tipo => (Nullable.GetUnderlyingType(tipo.Type) ?? tipo.Type) == typeof(EstadoSolicitudPyme) ? null : OpenApiOptions.CreateDefaultSchemaReferenceId(tipo);
     options.AddSchemaTransformer((esquema, contexto, _) =>
     {
