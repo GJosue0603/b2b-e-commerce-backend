@@ -19,7 +19,8 @@ namespace b2b_e_commerce_models
         [BsonRepresentation(BsonType.Decimal128)]
         public decimal PrecioPyme { get; set; }
         public int Existencias { get; set; }
-        public string ImagenUrl { get; set; }
+        public string? ImagenUrl { get; set; }
+        public List<ImagenDeProducto> Imagenes { get; set; } = [];
         public bool Activo { get; set; }
         public Colaborador CreadoPor { get; set; }
         public DateTime FechaCreacion { get; set; }

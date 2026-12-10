@@ -120,6 +120,7 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IServicioDeUsuarios, ServicioDeUsuarios>();
             servicios.AddScoped<IServicioDeAutenticacion, ServicioDeAutenticacion>();
             servicios.AddScoped<IServicioDeProductos, ServicioDeProductos>();
+            servicios.AddScoped<IServicioDeImagenesDeProductos, ServicioDeImagenesDeProductos>();
             servicios.AddScoped<IServicioDeCategorias, ServicioDeCategorias>();
             servicios.AddScoped<IServicioDeCarrito, ServicioDeCarrito>();
             servicios.AddScoped<IServicioDeSolicitudesPyme, ServicioDeSolicitudesPyme>();

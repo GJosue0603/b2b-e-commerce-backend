@@ -9,10 +9,12 @@ public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logge
     {
         var estado = excepcion switch
         {
+            CatalogoInvalidoException => StatusCodes.Status400BadRequest,
+            ConflictoDeCatalogoException => StatusCodes.Status409Conflict,
             CarritoInvalidoException or CategoriaInvalidaException or CodigoVerificacionExpiradoException or CodigoVerificacionInvalidoException or CodigoVerificacionNoExpiradoException or SolicitudPymeInvalidaException => StatusCodes.Status400BadRequest,
             CredencialesInvalidasException => StatusCodes.Status401Unauthorized,
             AccesoDenegadoException => StatusCodes.Status403Forbidden,
-            ProductoNoEncontradoException or RegistroPendienteNoEncontradoException or ItemDeCarritoNoEncontradoException or SolicitudPymeNoEncontradaException => StatusCodes.Status404NotFound,
+            ProductoNoEncontradoException or ImagenDeProductoNoEncontradaException or RegistroPendienteNoEncontradoException or ItemDeCarritoNoEncontradoException or SolicitudPymeNoEncontradaException => StatusCodes.Status404NotFound,
             ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException or SolicitudPymePendienteException or SolicitudPymeResueltaException or AcreditacionPymeVigenteException => StatusCodes.Status409Conflict,
             ConstanciaPymeDemasiadoGrandeException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => StatusCodes.Status413PayloadTooLarge,
             LimiteIntentosExcedidoException => StatusCodes.Status429TooManyRequests,

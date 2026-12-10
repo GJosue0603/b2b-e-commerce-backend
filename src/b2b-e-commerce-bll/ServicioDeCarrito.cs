@@ -17,13 +17,17 @@ namespace b2b_e_commerce_bll
     {
         private readonly IRepositorioDeCarritos _repositorioDeCarritos;
         private readonly IRepositorioDeProductos _repositorioDeProductos;
+        private readonly IRepositorioDeCategorias _repositorioDeCategorias;
+        private readonly IServicioDeAcreditacionesPyme _servicioDeAcreditacionesPyme;
         private readonly IServicioDeValidacionDeUsuarios _servicioDeValidacionDeUsuarios;
 
-        public ServicioDeCarrito(IRepositorioDeCarritos repositorioDeCarritos, IRepositorioDeProductos repositorioDeProductos, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios)
+        public ServicioDeCarrito(IRepositorioDeCarritos repositorioDeCarritos, IRepositorioDeProductos repositorioDeProductos, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IRepositorioDeCategorias repositorioDeCategorias, IServicioDeAcreditacionesPyme servicioDeAcreditacionesPyme)
         {
             _repositorioDeCarritos = repositorioDeCarritos ?? throw new ArgumentNullException(nameof(repositorioDeCarritos));
             _repositorioDeProductos = repositorioDeProductos ?? throw new ArgumentNullException(nameof(repositorioDeProductos));
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios ?? throw new ArgumentNullException(nameof(servicioDeValidacionDeUsuarios));
+            _repositorioDeCategorias = repositorioDeCategorias;
+            _servicioDeAcreditacionesPyme = servicioDeAcreditacionesPyme;
         }
 
         public async Task<RespuestaDeCarrito> ObtenerCarrito(string usuarioId)
@@ -118,7 +122,13 @@ namespace b2b_e_commerce_bll
 
             var producto = await _repositorioDeProductos.ObtenerProductoPorId(productoId);
 
-            if (producto == null || !producto.Activo)
+            if (producto?.Activo != true || producto.Categoria?.Id == null)
+            {
+                throw new ProductoNoEncontradoException();
+            }
+
+            var categoria = await _repositorioDeCategorias.ObtenerCategoriaPorId(producto.Categoria.Id);
+            if (categoria?.Activo != true)
             {
                 throw new ProductoNoEncontradoException();
             }
@@ -159,12 +169,16 @@ namespace b2b_e_commerce_bll
             }
 
             var productos = (await _repositorioDeProductos.ObtenerProductosPorIds(carrito.Items.Select(i => i.ProductoId))).ToDictionary(p => p.Id);
+            var categoriasIds = productos.Values.Select(p => p.Categoria?.Id).OfType<string>().Distinct();
+            var categorias = await _repositorioDeCategorias.ObtenerCategoriasActivas(categoriasIds);
+            var categoriasActivas = categorias.Select(c => c.Id).ToHashSet();
+            var esPyme = await _servicioDeAcreditacionesPyme.TieneAcreditacionVigente(carrito.Id);
 
             foreach (var item in carrito.Items)
             {
                 productos.TryGetValue(item.ProductoId, out var producto);
 
-                var precio = producto == null ? 0m : Math.Round(producto.PrecioRegular, 2);
+                var precio = producto == null ? 0m : ServicioDeProductos.ObtenerPrecioAplicable(producto, esPyme);
 
                 respuesta.Items.Add(new RespuestaDeItemCarrito
                 {
@@ -173,7 +187,8 @@ namespace b2b_e_commerce_bll
                     PrecioUnitario = precio,
                     Cantidad = item.Cantidad,
                     Subtotal = precio * item.Cantidad,
-                    Disponible = producto != null && producto.Activo && producto.Existencias >= item.Cantidad
+                    Disponible = producto?.Activo == true && producto.Categoria?.Id is string categoriaId
+                        && categoriasActivas.Contains(categoriaId) && producto.Existencias >= item.Cantidad
                 });
             }
 

@@ -1,5 +1,6 @@
-﻿using b2b_e_commerce_bll;
+using b2b_e_commerce_bll;
 using b2b_e_commerce_models;
+using b2b_e_commerce_models.Enum;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MongoDB.Bson;
@@ -21,7 +22,7 @@ namespace b2b_e_commerce_api.Controladores
 
         [HttpGet]
         [Route("{categoriaId}")]
-        [ProducesResponseType(typeof(Categoria), (int)HttpStatusCode.OK)]
+        [ProducesResponseType(typeof(RespuestaDeCategoria), (int)HttpStatusCode.OK)]
         public async Task<IActionResult> ObtenerCategoria(string categoriaId)
         {
             if (string.IsNullOrWhiteSpace(categoriaId))
@@ -29,43 +30,34 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("La CategoriaId es requerido.");
             }
 
-            if (!ObjectId.TryParse(categoriaId, out var id))
+            if (!ObjectId.TryParse(categoriaId, out _))
             {
                 return BadRequest("CategoriaId debe ser un ObjectId (24 hex string) válido.");
             }
 
             var res = await _servicioDeCategorias.ObtenerCategoriaPorId(categoriaId);
 
-            if (res == null)
+            if (res == null || !res.Activo)
             {
                 return NotFound("Categoria no encontrada.");
             }
 
-            return Ok(res);
+            return Ok(MapeadorDeCategorias.ARespuestaDeCategoria(res));
         }
 
         [HttpGet]
         [Route("")]
-        [ProducesResponseType(typeof(ResultadoPaginado<Categoria>), (int)HttpStatusCode.OK)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        [ProducesResponseType(typeof(ResultadoPaginado<RespuestaDeCategoria>), (int)HttpStatusCode.OK)]
         public async Task<IActionResult> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
         {
-            if (numeroDePagina < 1)
+            if (!UtilidadesPaginacion.EsValida(numeroDePagina, cantidadPorPagina))
             {
-                return BadRequest("El número de página tiene que ser mayor o igual a 1.");
+                return BadRequest("La paginación supera los límites permitidos.");
             }
 
-            if (cantidadPorPagina < 1 || cantidadPorPagina > 100)
-            {
-                return BadRequest("La cantidad de productos por página tiene que estar entre 1 y 100.");
-            }
-
-            long cantidadDeRegistrosAOmitir = ((long)numeroDePagina - 1) * cantidadPorPagina;
-            if (cantidadDeRegistrosAOmitir > int.MaxValue)
-            {
-                return BadRequest("El número de página solicitado supera el límite permitido.");
-            }
-
-            var res = await _servicioDeCategorias.ObtenerListaDeCategorias(activo, numeroDePagina, cantidadPorPagina);
+            var usuarioId = activo == false ? UtilidadesUsuario.ObtenerIdUsuarioAutenticado(User) : null;
+            var res = await _servicioDeCategorias.ObtenerListaDeCategorias(activo ?? true, numeroDePagina, cantidadPorPagina, usuarioId);
 
             return Ok(res);
         }
@@ -99,7 +91,7 @@ namespace b2b_e_commerce_api.Controladores
         [Route("{categoriaId}")]
         [Authorize(Roles = Constantes.ADMINISTRADOR)]
         [ProducesResponseType(typeof(Categoria), (int)HttpStatusCode.OK)]
-        public async Task<IActionResult> ModificarCategoria(string categoriaId,[FromBody] SolicitudDeCategoria solicitud)
+        public async Task<IActionResult> ModificarCategoria(string categoriaId, [FromBody] SolicitudDeCategoria solicitud)
         {
             if (string.IsNullOrWhiteSpace(categoriaId))
             {
@@ -161,14 +153,14 @@ namespace b2b_e_commerce_api.Controladores
 
             var resultado = await _servicioDeCategorias.DesactivarCategoria(categoriaId, usuarioId);
 
-            if (resultado == 0)
+            if (resultado == ResultadoDeDesactivarCategoria.NoEncontrada)
             {
                 return NotFound("La categoría no existe.");
             }
 
-            if (resultado == 2)
+            if (resultado == ResultadoDeDesactivarCategoria.YaInactiva)
             {
-                return BadRequest("La categoría ya está inactiva.");
+                return Ok("La categoría ya está inactiva.");
             }
 
             return Ok("La categoría se desactivó correctamente.");

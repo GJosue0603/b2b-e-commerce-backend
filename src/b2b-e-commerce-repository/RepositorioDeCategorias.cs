@@ -7,11 +7,13 @@ namespace b2b_e_commerce_repository
 {
     public interface IRepositorioDeCategorias
     {
-       Task<Categoria?> ObtenerCategoriaPorId(string id);
-       Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
+        Task<Categoria?> ObtenerCategoriaPorId(string id);
+        Task<ResultadoPaginado<RespuestaDeCategoria>> ObtenerListaDeCategorias(bool activo, int numeroDePagina, int cantidadPorPagina);
         Task<Categoria> InsertarCategoria(Categoria categoria);
-        Task<Categoria?> ModificarCategoria(string id,Categoria categoria);
+        Task<Categoria?> ModificarCategoria(string id, Categoria categoria);
         Task<Categoria?> DesactivarCategoria(string id, Colaborador modificador);
+        Task<List<Categoria>> ObtenerCategoriasActivas(IEnumerable<string>? ids = null);
+        Task<Categoria?> ConfirmarCategoriaActiva(IClientSessionHandle sesion, string id);
     }
 
     public class RepositorioDeCategorias : IRepositorioDeCategorias
@@ -22,7 +24,7 @@ namespace b2b_e_commerce_repository
         public RepositorioDeCategorias(IMongoClient client, IConfiguration configuracion)
         {
             ArgumentNullException.ThrowIfNull(client);
-            
+
             var databaseName = configuracion["Mongo:Database"];
 
             if (string.IsNullOrWhiteSpace(databaseName))
@@ -32,6 +34,7 @@ namespace b2b_e_commerce_repository
 
             _collection = client.GetDatabase(databaseName).GetCollection<Categoria>(COLLECTION_NAME);
         }
+
         public async Task<Categoria?> ObtenerCategoriaPorId(string id)
         {
             var filter = Builders<Categoria>.Filter.Eq(c => c.Id, id);
@@ -40,33 +43,34 @@ namespace b2b_e_commerce_repository
 
             return categoria;
         }
-        public async Task<ResultadoPaginado<Categoria>> ObtenerListaDeCategorias(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25)
+
+        public async Task<ResultadoPaginado<RespuestaDeCategoria>> ObtenerListaDeCategorias(bool activo, int numeroDePagina, int cantidadPorPagina)
         {
-            var filter = FilterDefinition<Categoria>.Empty;
-
-            if (activo.HasValue)
-            {
-                filter &= Builders<Categoria>.Filter.Eq(c => c.Activo, activo.Value);
-            }
-
+            var filtro = Builders<Categoria>.Filter.Eq(c => c.Activo, activo);
             var ordenar = Builders<Categoria>.Sort.Ascending(c => c.Nombre).Ascending(c => c.Id);
+            var cantidadDeRegistrosAOmitir = checked((numeroDePagina - 1) * cantidadPorPagina);
 
-            int cantidadDeRegistrosAOmitir = checked((int)(((long)numeroDePagina - 1) * cantidadPorPagina));
+            var proyeccion = Builders<Categoria>.Projection.Expression(categoria => new RespuestaDeCategoria
+            {
+                Id = categoria.Id,
+                Nombre = categoria.Nombre,
+                Descripcion = categoria.Descripcion
+            });
 
-            var categoriasTask = _collection.Find(filter).Sort(ordenar).Skip(cantidadDeRegistrosAOmitir).Limit(cantidadPorPagina).ToListAsync();
-
-            var cantidadTotalTask = _collection.CountDocumentsAsync(filter);
-
+            var categoriasTask = _collection.Find(filtro).Sort(ordenar).Skip(cantidadDeRegistrosAOmitir).Limit(cantidadPorPagina).Project(proyeccion).ToListAsync();
+            var cantidadTotalTask = _collection.CountDocumentsAsync(filtro);
             await Task.WhenAll(categoriasTask, cantidadTotalTask);
 
-            return new ResultadoPaginado<Categoria>(categoriasTask.Result, cantidadTotalTask.Result, numeroDePagina, cantidadPorPagina);
+            return new ResultadoPaginado<RespuestaDeCategoria>(categoriasTask.Result, cantidadTotalTask.Result, numeroDePagina, cantidadPorPagina);
         }
+
         public async Task<Categoria> InsertarCategoria(Categoria categoria)
         {
-           await _collection.InsertOneAsync(categoria);
+            await _collection.InsertOneAsync(categoria);
 
-           return categoria;
+            return categoria;
         }
+
         public async Task<Categoria?> ModificarCategoria(string id, Categoria categoria)
         {
             var filter = Builders<Categoria>.Filter.Eq(c => c.Id, id) & Builders<Categoria>.Filter.Eq(c => c.Activo, true);
@@ -77,15 +81,48 @@ namespace b2b_e_commerce_repository
                 .Set(c => c.ModificadoPor, categoria.ModificadoPor)
                 .Set(c => c.FechaModificacion, categoria.FechaModificacion);
 
-            var resultado = await _collection.UpdateOneAsync(filter,actualizacion);
-
-            if (resultado.MatchedCount == 0) 
+            var opciones = new FindOneAndUpdateOptions<Categoria>
             {
-                return null;
+                ReturnDocument = ReturnDocument.After
+            };
+
+            var categoriaActualizada = await _collection.FindOneAndUpdateAsync(filter, actualizacion, opciones);
+
+            return categoriaActualizada;
+        }
+
+        public async Task<List<Categoria>> ObtenerCategoriasActivas(IEnumerable<string>? ids = null)
+        {
+            var filtro = Builders<Categoria>.Filter.Eq(c => c.Activo, true);
+            if (ids != null)
+            {
+                filtro &= Builders<Categoria>.Filter.In(c => c.Id, ids);
             }
 
-            return await _collection.Find(filter).FirstOrDefaultAsync();
+            var proyeccion = Builders<Categoria>.Projection.Expression(categoria => new Categoria
+            {
+                Id = categoria.Id,
+                Nombre = categoria.Nombre,
+                Descripcion = categoria.Descripcion,
+                Activo = categoria.Activo
+            });
+
+            var categorias = await _collection.Find(filtro).Project(proyeccion).ToListAsync();
+
+            return categorias;
         }
+
+        public async Task<Categoria?> ConfirmarCategoriaActiva(IClientSessionHandle sesion, string id)
+        {
+            var filtro = Builders<Categoria>.Filter.Eq(c => c.Id, id) & Builders<Categoria>.Filter.Eq(c => c.Activo, true);
+            // La escritura en la misma transacción hace que una baja concurrente compita con la asignación.
+            var actualizacion = Builders<Categoria>.Update.Inc(c => c.RevisionDeDisponibilidad, 1);
+            var opciones = new FindOneAndUpdateOptions<Categoria> { ReturnDocument = ReturnDocument.After };
+            var categoria = await _collection.FindOneAndUpdateAsync(sesion, filtro, actualizacion, opciones);
+
+            return categoria;
+        }
+
         public async Task<Categoria?> DesactivarCategoria(string id, Colaborador modificador)
         {
             var filter = Builders<Categoria>.Filter.Eq(c => c.Id, id) & Builders<Categoria>.Filter.Eq(c => c.Activo, true);
@@ -97,7 +134,9 @@ namespace b2b_e_commerce_repository
                 ReturnDocument = ReturnDocument.After
             };
 
-            return await _collection.FindOneAndUpdateAsync(filter,actualizacion,opciones);
+            var categoria = await _collection.FindOneAndUpdateAsync(filter, actualizacion, opciones);
+
+            return categoria;
         }
     }
 

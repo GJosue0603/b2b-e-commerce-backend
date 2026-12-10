@@ -14,6 +14,8 @@ namespace b2b_e_commerce_models
         public string Nombre { get; set; }
         public string Descripcion { get; set; }
         public bool Activo { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public long RevisionDeDisponibilidad { get; set; }
         public Colaborador CreadoPor { get; set; }
         public DateTime FechaCreacion { get; set; }
         public Colaborador ModificadoPor { get; set; }
