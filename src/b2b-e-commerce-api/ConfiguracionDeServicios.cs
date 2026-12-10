@@ -1,4 +1,5 @@
 using b2b_e_commerce_bll;
+using b2b_e_commerce_bll.Proxies;
 using b2b_e_commerce_bll.JWT;
 using b2b_e_commerce_models;
 using b2b_e_commerce_repository;
@@ -126,6 +127,17 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IServicioDeSolicitudesPyme, ServicioDeSolicitudesPyme>();
             servicios.AddScoped<IServicioDeAcreditacionesPyme, ServicioDeAcreditacionesPyme>();
             servicios.AddScoped<IServicioDeValidacionDeUsuarios, ServicioDeValidacionDeUsuarios>();
+            servicios.AddScoped<IServicioDePagos, ServicioDePagos>();
+            servicios.AddHttpClient<IClienteDeTipoDeCambio, ClienteDeTipoDeCambio>(cliente =>
+            {
+                cliente.BaseAddress = new Uri("https://api.hacienda.go.cr/");
+                cliente.Timeout = TimeSpan.FromSeconds(10);
+            });
+            servicios.AddHttpClient<IClienteDePayPal, ClienteDePayPal>(cliente =>
+            {
+                cliente.BaseAddress = new Uri("https://api-m.sandbox.paypal.com/");
+                cliente.Timeout = TimeSpan.FromSeconds(20);
+            }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false }).RedactLoggedHeaders(new[] { "Authorization" });
 
             // Repositorios
             var mongoConnectionString = configuracion["Mongo:ConnectionString"];
@@ -142,6 +154,7 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IRepositorioDeCarritos, RepositorioDeCarritos>();
             servicios.AddScoped<IRepositorioDeSolicitudesPyme, RepositorioDeSolicitudesPyme>();
             servicios.AddScoped<IRepositorioDeAcreditacionesPyme, RepositorioDeAcreditacionesPyme>();
+            servicios.AddScoped<IRepositorioDePagos, RepositorioDePagos>();
 
             return servicios;
         }

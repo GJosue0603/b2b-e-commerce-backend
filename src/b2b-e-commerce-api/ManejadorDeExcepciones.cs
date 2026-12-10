@@ -18,6 +18,7 @@ public sealed class ManejadorDeExcepciones(ILogger<ManejadorDeExcepciones> logge
             ExistenciasInsuficientesException or CorreoDuplicadoException or ConflictoDeCarritoException or SolicitudPymePendienteException or SolicitudPymeResueltaException or AcreditacionPymeVigenteException => StatusCodes.Status409Conflict,
             ConstanciaPymeDemasiadoGrandeException or BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => StatusCodes.Status413PayloadTooLarge,
             LimiteIntentosExcedidoException => StatusCodes.Status429TooManyRequests,
+            ServicioDePagosNoDisponibleException => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status500InternalServerError
         };
 
