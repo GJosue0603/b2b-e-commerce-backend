@@ -16,6 +16,7 @@ namespace b2b_e_commerce_repository
         Task<bool> ModificarProducto(Producto producto, IClientSessionHandle sesion, int? existencias);
         Task<bool> DesactivarProducto(string id, Colaborador modificador);
         Task<Producto?> AjustarExistencias(string id, int cantidad, Colaborador modificador);
+        Task<bool> AjustarExistenciasDePago(IClientSessionHandle sesion, string productoId, int cantidad);
         Task<bool> AgregarImagenes(string id, List<ImagenDeProducto> imagenes, Colaborador modificador);
         Task<bool> RetirarImagen(string id, string imagenId, Colaborador modificador);
     }
@@ -146,6 +147,16 @@ namespace b2b_e_commerce_repository
             var producto = await _collection.FindOneAndUpdateAsync(filtro, actualizacion, opciones);
 
             return producto;
+        }
+
+        public async Task<bool> AjustarExistenciasDePago(IClientSessionHandle sesion, string productoId, int cantidad)
+        {
+            var minimo = cantidad < 0 ? -cantidad : 0;
+            var maximo = cantidad > 0 ? int.MaxValue - cantidad : int.MaxValue;
+            var filtro = Builders<Producto>.Filter.Where(producto => producto.Id == productoId && producto.Existencias >= minimo && producto.Existencias <= maximo);
+            var actualizacion = Builders<Producto>.Update.Inc(producto => producto.Existencias, cantidad);
+            var resultado = await _collection.UpdateOneAsync(sesion, filtro, actualizacion);
+            return resultado.ModifiedCount == 1;
         }
 
         public async Task<bool> AgregarImagenes(string id, List<ImagenDeProducto> imagenes, Colaborador modificador)
