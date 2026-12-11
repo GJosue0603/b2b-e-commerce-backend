@@ -10,6 +10,7 @@ namespace b2b_e_commerce_repository
         Task<Usuario> ObtenerUsuarioPorCorreo(string correo);
         Task<ResultadoPaginado<RespuestaDeUsuario>> ObtenerListaDeUsuarios(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
         Task<Usuario> InsertarUsuario(Usuario usuario, IClientSessionHandle? sesion = null);
+        Task<Usuario?> ActualizarPerfil(string usuarioId, ActualizacionDePerfil perfil);
     }
 
     public class RepositorioDeUsuarios : IRepositorioDeUsuarios
@@ -85,6 +86,15 @@ namespace b2b_e_commerce_repository
             await Task.WhenAll(usuariosTask, cantidadTotalTask);
 
             return new ResultadoPaginado<RespuestaDeUsuario>(usuariosTask.Result, cantidadTotalTask.Result, numeroDePagina, cantidadPorPagina);
+        }
+
+        public async Task<Usuario?> ActualizarPerfil(string usuarioId, ActualizacionDePerfil perfil)
+        {
+            var filtro = Builders<Usuario>.Filter.Where(usuario => usuario.Id == usuarioId && usuario.Activo);
+            var actualizacion = Builders<Usuario>.Update.Set(usuario => usuario.Nombre, perfil.Nombre).Set(usuario => usuario.Apellido1, perfil.Apellido1).Set(usuario => usuario.Apellido2, perfil.Apellido2 ?? string.Empty).Set(usuario => usuario.Telefono, perfil.Telefono).Set(usuario => usuario.FechaModificacion, DateTime.UtcNow);
+            var opciones = new FindOneAndUpdateOptions<Usuario> { ReturnDocument = ReturnDocument.After };
+            var usuario = await _collection.FindOneAndUpdateAsync(filtro, actualizacion, opciones);
+            return usuario;
         }
 
         public async Task<Usuario> InsertarUsuario(Usuario usuario, IClientSessionHandle? sesion = null)

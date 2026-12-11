@@ -24,9 +24,33 @@ namespace b2b_e_commerce_api.Controladores
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
         }
 
+        [HttpPut("perfil")]
+        [ProducesResponseType(typeof(RespuestaDeUsuario), (int)HttpStatusCode.OK)]
+        public async Task<IActionResult> ActualizarPerfil([FromBody] ActualizacionDePerfil solicitud)
+        {
+            var usuarioActual = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (usuarioActual is null)
+            {
+                return Unauthorized();
+            }
+
+            var telefono = UtilidadesTelefono.FormatearParaBaseDeDatos(solicitud.Telefono);
+            if (telefono.Length == 0)
+            {
+                return BadRequest("El formato del número de teléfono no es válido.");
+            }
+
+            solicitud.Nombre = solicitud.Nombre.Trim();
+            solicitud.Apellido1 = solicitud.Apellido1.Trim();
+            solicitud.Apellido2 = solicitud.Apellido2?.Trim();
+            solicitud.Telefono = telefono;
+
+            var perfil = await _servicioDeUsuarios.ActualizarPerfil(usuarioActual, solicitud);
+            return Ok(perfil);
+        }
+
         [HttpGet]
         [Route("{usuarioId}")]
-        [Authorize(Roles = Constantes.ADMINISTRADOR)]
         [ProducesResponseType(typeof(RespuestaDeUsuario), (int)HttpStatusCode.OK)]
         public async Task<IActionResult> ObtenerUsuario(string usuarioId)
         {
@@ -46,8 +70,19 @@ namespace b2b_e_commerce_api.Controladores
                 return Unauthorized();
             }
 
+            if (string.Equals(id.ToString(), usuarioActual, StringComparison.OrdinalIgnoreCase))
+            {
+                var perfil = await _servicioDeUsuarios.ObtenerPerfil(usuarioActual);
+                return Ok(perfil);
+            }
+
+            if (!User.IsInRole(Constantes.ADMINISTRADOR))
+            {
+                return Forbid();
+            }
+
             await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioActual, Constantes.ADMINISTRADOR);
-            var res = await _servicioDeUsuarios.ObtenerUsuarioPorId(usuarioId);
+            var res = await _servicioDeUsuarios.ObtenerUsuarioPorId(id.ToString());
 
             if (res != null)
             {
