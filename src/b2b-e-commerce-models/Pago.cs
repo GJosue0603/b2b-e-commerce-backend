@@ -21,6 +21,9 @@ namespace b2b_e_commerce_models
         public string? OrdenPayPalId { get; set; }
         public string? UrlAprobacionPayPal { get; set; }
         public string? CapturaPayPalId { get; set; }
+        [BsonRepresentation(BsonType.ObjectId)]
+        [BsonIgnoreIfNull]
+        public string? PedidoId { get; set; }
         public DateTime? FechaVencimientoReserva { get; set; }
         [BsonRepresentation(BsonType.String)]
         public EstadoPago Estado { get; set; } = EstadoPago.Pendiente;

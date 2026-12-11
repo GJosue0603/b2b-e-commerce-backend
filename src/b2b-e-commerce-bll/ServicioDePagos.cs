@@ -22,6 +22,7 @@ namespace b2b_e_commerce_bll
         private static readonly TimeSpan _duracionDeReserva = TimeSpan.FromMinutes(15);
         private readonly IMongoClient _clienteMongo;
         private readonly IRepositorioDePagos _repositorioDePagos;
+        private readonly IRepositorioDePedidos _repositorioDePedidos;
         private readonly IRepositorioDeCarritos _repositorioDeCarritos;
         private readonly IRepositorioDeProductos _repositorioDeProductos;
         private readonly IRepositorioDeCategorias _repositorioDeCategorias;
@@ -30,10 +31,11 @@ namespace b2b_e_commerce_bll
         private readonly IClienteDeTipoDeCambio _clienteDeTipoDeCambio;
         private readonly IClienteDePayPal _clienteDePayPal;
 
-        public ServicioDePagos(IMongoClient clienteMongo, IRepositorioDePagos repositorioDePagos, IRepositorioDeCarritos repositorioDeCarritos, IRepositorioDeProductos repositorioDeProductos, IRepositorioDeCategorias repositorioDeCategorias, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IServicioDeAcreditacionesPyme servicioDeAcreditacionesPyme, IClienteDeTipoDeCambio clienteDeTipoDeCambio, IClienteDePayPal clienteDePayPal)
+        public ServicioDePagos(IMongoClient clienteMongo, IRepositorioDePagos repositorioDePagos, IRepositorioDePedidos repositorioDePedidos, IRepositorioDeCarritos repositorioDeCarritos, IRepositorioDeProductos repositorioDeProductos, IRepositorioDeCategorias repositorioDeCategorias, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IServicioDeAcreditacionesPyme servicioDeAcreditacionesPyme, IClienteDeTipoDeCambio clienteDeTipoDeCambio, IClienteDePayPal clienteDePayPal)
         {
             _clienteMongo = clienteMongo;
             _repositorioDePagos = repositorioDePagos;
+            _repositorioDePedidos = repositorioDePedidos;
             _repositorioDeCarritos = repositorioDeCarritos;
             _repositorioDeProductos = repositorioDeProductos;
             _repositorioDeCategorias = repositorioDeCategorias;
@@ -160,8 +162,7 @@ namespace b2b_e_commerce_bll
 
                     if (orden.Estado == "COMPLETED" && captura.Estado == "COMPLETED" && !string.IsNullOrWhiteSpace(captura.Id))
                     {
-                        var actualizado = await _repositorioDePagos.RegistrarCaptura(pago, captura.Id);
-                        var confirmado = actualizado ?? await _repositorioDePagos.ObtenerPagoPorId(pago.UsuarioId, pago.Id);
+                        var confirmado = await FinalizarCompra(pago, captura.Id);
                         if (confirmado?.Estado == EstadoPago.Capturado && confirmado.CapturaPayPalId == captura.Id)
                         {
                             return ConstruirRespuestaDeCaptura(confirmado);
@@ -182,6 +183,44 @@ namespace b2b_e_commerce_bll
             {
                 throw new ServicioDePagosNoDisponibleException(mensaje);
             }
+        }
+
+        private async Task<Pago?> FinalizarCompra(Pago pago, string capturaPayPalId)
+        {
+            var fechaUtc = DateTime.UtcNow;
+            var pedido = new Pedido
+            {
+                Id = ObjectId.GenerateNewId().ToString(),
+                PagoId = pago.Id,
+                UsuarioId = pago.UsuarioId,
+                EsPyme = pago.EsPyme,
+                MontoCrc = pago.MontoCrc,
+                FechaCreacion = fechaUtc,
+                FechaModificacion = fechaUtc,
+                Items = pago.Items.Select(item => new ItemPedido
+                {
+                    ProductoId = item.ProductoId,
+                    NombreProducto = item.NombreProducto,
+                    Cantidad = item.Cantidad,
+                    PrecioUnitarioCrc = item.PrecioUnitarioCrc
+                }).ToList()
+            };
+
+            using var sesion = await _clienteMongo.StartSessionAsync();
+            var actualizado = await sesion.WithTransactionAsync(async (sesionActiva, _) =>
+            {
+                var pagoCapturado = await _repositorioDePagos.RegistrarCaptura(sesionActiva, pago, capturaPayPalId, pedido.Id);
+                if (pagoCapturado == null)
+                {
+                    return null;
+                }
+
+                await _repositorioDePedidos.InsertarPedido(sesionActiva, pedido);
+                await _repositorioDeCarritos.RetirarItemsComprados(sesionActiva, pago.UsuarioId, pago.Items);
+                return pagoCapturado;
+            });
+
+            return actualizado ?? await _repositorioDePagos.ObtenerPagoPorId(pago.UsuarioId, pago.Id);
         }
 
         private async Task<Pago> ReservarInventario(Pago pago)
@@ -269,6 +308,7 @@ namespace b2b_e_commerce_bll
             return new RespuestaDeCapturaDePago
             {
                 PagoId = pago.Id,
+                PedidoId = pago.PedidoId,
                 CapturaPayPalId = pago.CapturaPayPalId ?? throw new InvalidOperationException("El pago capturado no tiene identificador de captura."),
                 Estado = pago.Estado,
                 MontoUsd = pago.MontoUsd
@@ -309,7 +349,7 @@ namespace b2b_e_commerce_bll
                     throw new ConflictoDeCarritoException("Hay artículos del carrito sin un precio válido para pagar.");
                 }
 
-                items.Add(new ItemPago { ProductoId = producto.Id, NombreProducto = producto.Nombre, Cantidad = item.Cantidad, PrecioUnitarioCrc = precio });
+                items.Add(new ItemPago { ProductoId = producto.Id, LineaDeCarritoId = item.LineaId, NombreProducto = producto.Nombre, Cantidad = item.Cantidad, PrecioUnitarioCrc = precio });
             }
 
             var tipoDeCambio = await _clienteDeTipoDeCambio.ObtenerTipoDeCambioDeVenta();

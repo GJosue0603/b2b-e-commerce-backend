@@ -155,6 +155,7 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IRepositorioDeSolicitudesPyme, RepositorioDeSolicitudesPyme>();
             servicios.AddScoped<IRepositorioDeAcreditacionesPyme, RepositorioDeAcreditacionesPyme>();
             servicios.AddScoped<IRepositorioDePagos, RepositorioDePagos>();
+            servicios.AddScoped<IRepositorioDePedidos, RepositorioDePedidos>();
 
             return servicios;
         }
