@@ -13,7 +13,7 @@ namespace b2b_e_commerce_repository
         Task<Pago?> AsociarOrdenPayPal(string usuarioId, string pagoId, string ordenPayPalId, string urlAprobacion);
         Task<Pago?> RegistrarReserva(IClientSessionHandle sesion, Pago pago, DateTime vencimiento);
         Task<bool> RechazarPago(IClientSessionHandle sesion, Pago pago);
-        Task<Pago?> RegistrarCaptura(Pago pago, string capturaPayPalId);
+        Task<Pago?> RegistrarCaptura(IClientSessionHandle sesion, Pago pago, string capturaPayPalId, string pedidoId);
     }
 
     public class RepositorioDePagos : IRepositorioDePagos
@@ -69,10 +69,10 @@ namespace b2b_e_commerce_repository
             return resultado.ModifiedCount == 1;
         }
 
-        public async Task<Pago?> RegistrarCaptura(Pago pago, string capturaPayPalId)
+        public async Task<Pago?> RegistrarCaptura(IClientSessionHandle sesion, Pago pago, string capturaPayPalId, string pedidoId)
         {
-            var actualizacion = Builders<Pago>.Update.Set(documento => documento.CapturaPayPalId, capturaPayPalId).Set(documento => documento.Estado, EstadoPago.Capturado).Set(documento => documento.FechaModificacion, DateTime.UtcNow);
-            return await _coleccion.FindOneAndUpdateAsync(FiltrarPagoPendienteConReserva(pago), actualizacion, new FindOneAndUpdateOptions<Pago> { ReturnDocument = ReturnDocument.After });
+            var actualizacion = Builders<Pago>.Update.Set(documento => documento.CapturaPayPalId, capturaPayPalId).Set(documento => documento.PedidoId, pedidoId).Set(documento => documento.Estado, EstadoPago.Capturado).Set(documento => documento.FechaModificacion, DateTime.UtcNow);
+            return await _coleccion.FindOneAndUpdateAsync(sesion, FiltrarPagoPendienteConReserva(pago), actualizacion, new FindOneAndUpdateOptions<Pago> { ReturnDocument = ReturnDocument.After });
         }
 
         private static FilterDefinition<Pago> FiltrarPagoPendiente(Pago pago)

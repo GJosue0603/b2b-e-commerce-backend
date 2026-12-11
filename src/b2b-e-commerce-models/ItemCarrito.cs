@@ -8,6 +8,8 @@ namespace b2b_e_commerce_models
     {
         [BsonRepresentation(BsonType.ObjectId)]
         public string ProductoId { get; set; }
+        [BsonIgnoreIfNull]
+        public string? LineaId { get; set; }
         public int Cantidad { get; set; }
     }
 }

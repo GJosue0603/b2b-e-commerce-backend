@@ -45,7 +45,7 @@ namespace b2b_e_commerce_bll
             await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
             await ValidarProductoYCantidad(productoId, cantidad);
 
-            var item = new ItemCarrito { ProductoId = productoId, Cantidad = cantidad };
+            var item = new ItemCarrito { ProductoId = productoId, Cantidad = cantidad, LineaId = Guid.NewGuid().ToString("N") };
             var fechaActual = DateTime.UtcNow;
             var maximoDeItems = Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO;
             var actualizado = await _repositorioDeCarritos.AgregarItem(usuarioId, item, maximoDeItems, fechaActual);

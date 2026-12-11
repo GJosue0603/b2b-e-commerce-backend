@@ -13,6 +13,7 @@ namespace b2b_e_commerce_repository
         Task<bool> CrearCarrito(Carrito carrito);
         Task<long> QuitarItem(string usuarioId, string productoId, DateTime fechaYHora);
         Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null);
+        Task RetirarItemsComprados(IClientSessionHandle sesion, string usuarioId, IReadOnlyList<ItemPago> itemsComprados);
     }
 
     public class RepositorioDeCarritos : IRepositorioDeCarritos
@@ -81,6 +82,40 @@ namespace b2b_e_commerce_repository
             var res = await _collection.UpdateOneAsync(filter, update);
 
             return res.ModifiedCount;
+        }
+
+        public async Task RetirarItemsComprados(IClientSessionHandle sesion, string usuarioId, IReadOnlyList<ItemPago> itemsComprados)
+        {
+            var filtro = Builders<Carrito>.Filter.Eq(carrito => carrito.Id, usuarioId);
+            var carrito = await _collection.Find(sesion, filtro).FirstOrDefaultAsync();
+            if (carrito == null)
+            {
+                return;
+            }
+
+            var cantidadesCompradas = itemsComprados.ToDictionary(item => (item.ProductoId, item.LineaDeCarritoId), item => item.Cantidad);
+            var itemsRestantes = new List<ItemCarrito>();
+            var huboCambios = false;
+            foreach (var item in carrito.Items)
+            {
+                if (cantidadesCompradas.TryGetValue((item.ProductoId, item.LineaId), out var cantidadComprada))
+                {
+                    item.Cantidad -= cantidadComprada;
+                    huboCambios = true;
+                    if (item.Cantidad <= 0)
+                    {
+                        continue;
+                    }
+                }
+
+                itemsRestantes.Add(item);
+            }
+
+            if (huboCambios)
+            {
+                var actualizacion = Builders<Carrito>.Update.Set(documento => documento.Items, itemsRestantes).Set(documento => documento.FechaModificacion, DateTime.UtcNow);
+                await _collection.UpdateOneAsync(sesion, filtro, actualizacion);
+            }
         }
 
         public async Task<long> EliminarCarritoDeUsuario(string usuarioId, IClientSessionHandle? sesion = null)
