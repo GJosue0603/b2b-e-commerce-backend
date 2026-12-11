@@ -128,6 +128,7 @@ namespace b2b_e_commerce_api
             servicios.AddScoped<IServicioDeAcreditacionesPyme, ServicioDeAcreditacionesPyme>();
             servicios.AddScoped<IServicioDeValidacionDeUsuarios, ServicioDeValidacionDeUsuarios>();
             servicios.AddScoped<IServicioDePagos, ServicioDePagos>();
+            servicios.AddScoped<IServicioDePedidos, ServicioDePedidos>();
             servicios.AddHttpClient<IClienteDeTipoDeCambio, ClienteDeTipoDeCambio>(cliente =>
             {
                 cliente.BaseAddress = new Uri("https://api.hacienda.go.cr/");
