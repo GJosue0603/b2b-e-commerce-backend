@@ -10,7 +10,9 @@ const campos = {
 for (const nombre of ['pagos', 'pedidos', 'solicitudes_pyme', 'acreditaciones_pyme', 'carritos']) {
   const coleccion = db.getCollection(nombre)
   let encontrados = 0, actualizados = 0, sinPerfil = 0
-  for (const documento of coleccion.find({ Usuario: null }, { _id: 1, UsuarioId: 1 })) {
+  const cursor = coleccion.find({ Usuario: null }, { _id: 1, UsuarioId: 1 })
+  while (cursor.hasNext()) {
+    const documento = cursor.next()
     const id = nombre === 'carritos' ? documento._id : documento.UsuarioId
     if (!/^[a-f0-9]{24}$/i.test(String(id))) { sinPerfil++; continue }
     const usuario = db.usuarios.findOne({ _id: new ObjectId(String(id)) }, campos)
