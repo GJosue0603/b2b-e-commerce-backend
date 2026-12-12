@@ -49,14 +49,20 @@ namespace b2b_e_commerce_api
                 options.IncludeErrorDetails = false;
                 options.Events = new JwtBearerEvents
                 {
-                    OnTokenValidated = contexto =>
+                    OnTokenValidated = async contexto =>
                     {
-                        if (contexto.Principal is null || !ObjectId.TryParse(UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(contexto.Principal), out _))
+                        if (contexto.Principal is null || !ObjectId.TryParse(UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(contexto.Principal), out var id))
                         {
                             contexto.Fail("El JWT no identifica a un usuario válido.");
+                            return;
                         }
 
-                        return Task.CompletedTask;
+                        var usuarios = contexto.HttpContext.RequestServices.GetRequiredService<IRepositorioDeUsuarios>();
+                        var usuario = await usuarios.ObtenerUsuarioPorId(id.ToString());
+                        if (usuario?.Activo != true || !contexto.Principal.IsInRole(usuario.Rol))
+                        {
+                            contexto.Fail("La cuenta no está activa o su rol cambió.");
+                        }
                     }
                 };
                 options.TokenValidationParameters =

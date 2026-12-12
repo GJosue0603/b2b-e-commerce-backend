@@ -1,4 +1,5 @@
 using b2b_e_commerce_models;
+using b2b_e_commerce_utilities;
 using b2b_e_commerce_repository;
 using b2b_e_commerce_utilities.Excepciones;
 
@@ -42,13 +43,14 @@ namespace b2b_e_commerce_bll
 
         public async Task<RespuestaDeCarrito> AgregarProductoAlCarrito(string usuarioId, string productoId, int cantidad)
         {
-            await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            var titular = await _servicioDeValidacionDeUsuarios.ValidarUsuario(usuarioId);
+            var perfil = MapeadorDeUsuarios.ARespuestaDeUsuario(titular);
             await ValidarProductoYCantidad(productoId, cantidad);
 
             var item = new ItemCarrito { ProductoId = productoId, Cantidad = cantidad, LineaId = Guid.NewGuid().ToString("N") };
             var fechaActual = DateTime.UtcNow;
             var maximoDeItems = Constantes.MAXIMO_PRODUCTOS_DISTINTOS_EN_CARRITO;
-            var actualizado = await _repositorioDeCarritos.AgregarItem(usuarioId, item, maximoDeItems, fechaActual);
+            var actualizado = await _repositorioDeCarritos.AgregarItem(perfil, item, maximoDeItems, fechaActual);
             if (actualizado != null)
             {
                 return await ConstruirRespuesta(actualizado);
@@ -60,6 +62,7 @@ namespace b2b_e_commerce_bll
                 var nuevo = new Carrito
                 {
                     Id = usuarioId,
+                    Usuario = perfil,
                     Items = [item],
                     FechaCreacion = fechaActual,
                     FechaModificacion = fechaActual
@@ -71,7 +74,7 @@ namespace b2b_e_commerce_bll
                 }
 
                 // Otra solicitud creó el carrito mientras se intentaba la primera inserción.
-                actualizado = await _repositorioDeCarritos.AgregarItem(usuarioId, item, maximoDeItems, fechaActual);
+                actualizado = await _repositorioDeCarritos.AgregarItem(perfil, item, maximoDeItems, fechaActual);
                 if (actualizado != null)
                 {
                     return await ConstruirRespuesta(actualizado);
@@ -161,7 +164,7 @@ namespace b2b_e_commerce_bll
 
         private async Task<RespuestaDeCarrito> ConstruirRespuesta(Carrito? carrito)
         {
-            var respuesta = new RespuestaDeCarrito();
+            var respuesta = new RespuestaDeCarrito { Usuario = carrito?.Usuario };
 
             if (carrito == null || carrito.Items.Count == 0)
             {

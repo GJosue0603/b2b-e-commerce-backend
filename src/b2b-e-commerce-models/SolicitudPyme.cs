@@ -7,6 +7,7 @@ namespace b2b_e_commerce_models
     [BsonIgnoreExtraElements]
     public class SolicitudPyme
     {
+        public RespuestaDeUsuario? Usuario { get; set; }
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
         [BsonIgnoreIfNull]

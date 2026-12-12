@@ -24,6 +24,22 @@ namespace b2b_e_commerce_api.Controladores
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
         }
 
+        [HttpPut("{usuarioId}/estado")]
+        [Authorize(Roles = Constantes.ADMINISTRADOR)]
+        [ProducesResponseType(typeof(RespuestaDeUsuario), (int)HttpStatusCode.OK)]
+        public async Task<IActionResult> ActualizarEstado(string usuarioId, [FromBody] ActualizacionDeEstadoDeUsuario solicitud)
+        {
+            var administrador = UtilidadesUsuario.ObtenerIdUsuarioEnBaseAJWT(User);
+            if (administrador == null) return Unauthorized();
+            if (!ObjectId.TryParse(usuarioId, out var id) || solicitud.Activo is not bool activo)
+                return BadRequest("Indica un usuario y un estado válidos.");
+            if (!activo && string.Equals(administrador, id.ToString(), StringComparison.OrdinalIgnoreCase))
+                return Conflict("No puedes inactivar tu propia cuenta.");
+
+            var usuario = await _servicioDeUsuarios.ActualizarEstado(administrador, id.ToString(), activo);
+            return usuario == null ? NotFound() : Ok(usuario);
+        }
+
         [HttpPut("perfil")]
         [ProducesResponseType(typeof(RespuestaDeUsuario), (int)HttpStatusCode.OK)]
         public async Task<IActionResult> ActualizarPerfil([FromBody] ActualizacionDePerfil solicitud)

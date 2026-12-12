@@ -1,6 +1,7 @@
 using Amazon.S3;
 using Amazon.S3.Model;
 using b2b_e_commerce_models;
+using b2b_e_commerce_utilities;
 using b2b_e_commerce_models.Enum;
 using b2b_e_commerce_repository;
 using b2b_e_commerce_utilities.Excepciones;
@@ -27,16 +28,18 @@ namespace b2b_e_commerce_bll
         private readonly IRepositorioDeAcreditacionesPyme _repositorioDeAcreditacionesPyme;
         private readonly IServicioDeValidacionDeUsuarios _servicioDeValidacionDeUsuarios;
         private readonly IMongoClient _mongoClient;
+        private readonly IRepositorioDeUsuarios _usuarios;
         private readonly IAmazonS3 _s3;
         private readonly IConfiguration _configuracion;
         private readonly ILogger<ServicioDeSolicitudesPyme> _logger;
 
-        public ServicioDeSolicitudesPyme(IRepositorioDeSolicitudesPyme repositorioDeSolicitudesPyme, IRepositorioDeAcreditacionesPyme repositorioDeAcreditacionesPyme, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IMongoClient mongoClient, IAmazonS3 s3, IConfiguration configuracion, ILogger<ServicioDeSolicitudesPyme> logger)
+        public ServicioDeSolicitudesPyme(IRepositorioDeUsuarios usuarios, IRepositorioDeSolicitudesPyme repositorioDeSolicitudesPyme, IRepositorioDeAcreditacionesPyme repositorioDeAcreditacionesPyme, IServicioDeValidacionDeUsuarios servicioDeValidacionDeUsuarios, IMongoClient mongoClient, IAmazonS3 s3, IConfiguration configuracion, ILogger<ServicioDeSolicitudesPyme> logger)
         {
             _repositorioDeSolicitudesPyme = repositorioDeSolicitudesPyme;
             _repositorioDeAcreditacionesPyme = repositorioDeAcreditacionesPyme;
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
             _mongoClient = mongoClient;
+            _usuarios = usuarios;
             _s3 = s3;
             _configuracion = configuracion;
             _logger = logger;
@@ -85,6 +88,7 @@ namespace b2b_e_commerce_bll
             {
                 Id = solicitudId,
                 UsuarioId = usuario.Id,
+                Usuario = MapeadorDeUsuarios.ARespuestaDeUsuario(usuario),
                 NombreEmpresa = nombreEmpresa.Trim(),
                 IdentificacionEmpresa = identificacionEmpresa.Trim(),
                 Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim(),
@@ -178,6 +182,7 @@ namespace b2b_e_commerce_bll
             return new RespuestaDeSolicitudPyme
             {
                 Id = solicitud.Id,
+                Usuario = solicitud.Usuario,
                 NombreEmpresa = solicitud.NombreEmpresa,
                 IdentificacionEmpresa = solicitud.IdentificacionEmpresa,
                 Observaciones = solicitud.Observaciones,
@@ -251,6 +256,9 @@ namespace b2b_e_commerce_bll
                     return null;
                 }
 
+                if (solicitud.Usuario == null && await _usuarios.ObtenerUsuarioPorId(solicitud.UsuarioId) is { } titular)
+                    solicitud.Usuario = MapeadorDeUsuarios.ARespuestaDeUsuario(titular);
+
                 var inicioDeVigencia = solicitud.FechaModificacion;
                 await ValidarQueNoTengaAcreditacionVigente(solicitud.UsuarioId, inicioDeVigencia, sesionActiva);
 
@@ -258,6 +266,7 @@ namespace b2b_e_commerce_bll
                 {
                     SolicitudId = solicitudId,
                     UsuarioId = solicitud.UsuarioId,
+                    Usuario = solicitud.Usuario,
                     NombreEmpresa = solicitud.NombreEmpresa,
                     IdentificacionEmpresa = solicitud.IdentificacionEmpresa,
                     FechaInicioVigencia = inicioDeVigencia,

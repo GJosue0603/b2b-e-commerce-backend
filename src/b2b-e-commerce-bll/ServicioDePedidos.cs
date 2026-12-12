@@ -10,7 +10,7 @@ namespace b2b_e_commerce_bll
         Task<RespuestaDePedido?> ObtenerPedidoPropio(string usuarioId, string pedidoId);
         Task<ResultadoPaginado<RespuestaDePedido>> ObtenerPedidosAdministrativos(string administradorId, EstadoPedido? estado, int numeroDePagina, int cantidadPorPagina);
         Task<RespuestaDePedido?> ObtenerPedidoAdministrativo(string administradorId, string pedidoId);
-        Task<(RespuestaDePedido? Pedido, bool Conflicto)> ActualizarEstado(string administradorId, string pedidoId, EstadoPedido estado);
+        Task<(RespuestaDePedido? Pedido, bool Conflicto)> ActualizarEstado(string administradorId, string pedidoId, EstadoPedido estado, EstadoPedido? estadoAnterior);
     }
 
     public class ServicioDePedidos : IServicioDePedidos
@@ -50,18 +50,17 @@ namespace b2b_e_commerce_bll
             return pedido == null ? null : ConstruirRespuesta(pedido);
         }
 
-        public async Task<(RespuestaDePedido? Pedido, bool Conflicto)> ActualizarEstado(string administradorId, string pedidoId, EstadoPedido estado)
+        public async Task<(RespuestaDePedido? Pedido, bool Conflicto)> ActualizarEstado(string administradorId, string pedidoId, EstadoPedido estado, EstadoPedido? estadoAnterior)
         {
             await _servicioDeValidacionDeUsuarios.ValidarUsuario(administradorId, Constantes.ADMINISTRADOR);
 
-            var estadoAnterior = estado switch
-            {
-                EstadoPedido.Enviado => EstadoPedido.Pagado,
-                EstadoPedido.Entregado => EstadoPedido.Enviado,
-                _ => throw new ArgumentOutOfRangeException(nameof(estado))
-            };
+            if (!Enum.IsDefined(estado)) throw new ArgumentOutOfRangeException(nameof(estado));
+            var actual = await _repositorioDePedidos.ObtenerPedido(pedidoId);
+            if (actual == null) return (null, false);
+            if (actual.Estado == estado) return (ConstruirRespuesta(actual), false);
+            if (estadoAnterior.HasValue && estadoAnterior != actual.Estado) return (null, true);
 
-            var actualizado = await _repositorioDePedidos.ActualizarEstado(pedidoId, estadoAnterior, estado);
+            var actualizado = await _repositorioDePedidos.ActualizarEstado(pedidoId, actual.Estado, estado);
             if (actualizado != null)
             {
                 return (ConstruirRespuesta(actualizado), false);
@@ -88,6 +87,7 @@ namespace b2b_e_commerce_bll
             {
                 Id = pedido.Id,
                 UsuarioId = pedido.UsuarioId,
+                Usuario = pedido.Usuario,
                 Estado = pedido.Estado,
                 Items = pedido.Items,
                 MontoCrc = pedido.MontoCrc,
