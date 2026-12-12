@@ -65,7 +65,7 @@ namespace b2b_e_commerce_bll
             var codigoHash = UtilidadesContrasena.Hashear(codigo);
             var registroPendiente = new RegistroPendiente
             {
-                Nombre = registroDeUsuario.Nombre,
+                Nombre = registroDeUsuario.Nombre.Trim(),
                 Apellido1 = registroDeUsuario.Apellido1,
                 Apellido2 = registroDeUsuario.Apellido2,
                 Correo = correoNormalizado,
@@ -92,7 +92,7 @@ namespace b2b_e_commerce_bll
                 Plantilla = TipoPlantillaCorreo.VerificacionRegistro,
                 DatosPlantilla = new Dictionary<string, string>
                 {
-                    { "Nombre", registroDeUsuario.Nombre },
+                    { "Nombre", registroPendiente.Nombre },
                     { "Codigo", codigo }
                 }
             };
@@ -161,7 +161,7 @@ namespace b2b_e_commerce_bll
             // Crear usuario
             var usuario = new Usuario
             {
-                Nombre = registroPendiente.Nombre,
+                Nombre = registroPendiente.Nombre.Trim(),
                 Apellido1 = registroPendiente.Apellido1,
                 Apellido2 = registroPendiente.Apellido2,
                 Correo = correoNormalizado,
