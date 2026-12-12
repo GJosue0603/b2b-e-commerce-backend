@@ -78,6 +78,8 @@ namespace b2b_e_commerce_bll
                 {
                     respuesta.Activo = producto.Activo;
                     respuesta.Existencias = producto.Existencias;
+                    respuesta.PrecioRegular = producto.PrecioRegular;
+                    respuesta.PrecioPyme = producto.PrecioPyme;
                 }
 
                 return respuesta;
