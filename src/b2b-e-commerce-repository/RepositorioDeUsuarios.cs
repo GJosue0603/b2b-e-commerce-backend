@@ -6,6 +6,7 @@ namespace b2b_e_commerce_repository
 {
     public interface IRepositorioDeUsuarios
     {
+        Task<Usuario?> ActualizarEstado(string administradorId, string usuarioId, bool activo);
         Task<Usuario> ObtenerUsuarioPorId(string id);
         Task<Usuario> ObtenerUsuarioPorCorreo(string correo);
         Task<ResultadoPaginado<RespuestaDeUsuario>> ObtenerListaDeUsuarios(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
@@ -29,6 +30,27 @@ namespace b2b_e_commerce_repository
             }
 
             _collection = client.GetDatabase(databaseName).GetCollection<Usuario>(COLLECTION_NAME);
+        }
+
+        public async Task<Usuario?> ActualizarEstado(string administradorId, string usuarioId, bool activo)
+        {
+            using var sesion = await _collection.Database.Client.StartSessionAsync();
+            return await sesion.WithTransactionAsync(async (transaccion, token) =>
+            {
+                // Bloquear al administrador activo en la misma transacción impide bajas cruzadas
+                // que dejarían la aplicación sin administradores.
+                var gestor = Builders<Usuario>.Filter.Where(u => u.Id == administradorId &&
+                    u.Activo && u.Rol == Constantes.ADMINISTRADOR && u.Id != usuarioId);
+                var bloqueo = await _collection.UpdateOneAsync(transaccion, gestor,
+                    Builders<Usuario>.Update.Inc("VersionGestionUsuarios", 1L), cancellationToken: token);
+                if (bloqueo.MatchedCount == 0) return null;
+
+                var cambio = Builders<Usuario>.Update.Set(u => u.Activo, activo)
+                    .Set(u => u.FechaModificacion, DateTime.UtcNow);
+                return await _collection.FindOneAndUpdateAsync(transaccion,
+                    Builders<Usuario>.Filter.Eq(u => u.Id, usuarioId), cambio,
+                    new FindOneAndUpdateOptions<Usuario> { ReturnDocument = ReturnDocument.After }, token);
+            });
         }
 
         public async Task<Usuario> ObtenerUsuarioPorId(string id)

@@ -116,15 +116,16 @@ namespace b2b_e_commerce_api.Controladores
                 return BadRequest("El identificador del pedido no es válido.");
             }
 
-            if (solicitud.Estado is not (EstadoPedido.Enviado or EstadoPedido.Entregado))
+            if (solicitud.Estado is not { } destino || !Enum.IsDefined(destino) ||
+                (solicitud.EstadoAnterior is { } anterior && !Enum.IsDefined(anterior)))
             {
-                return BadRequest("El estado solicitado debe ser Enviado o Entregado.");
+                return BadRequest("Los estados válidos son Pagado, Enviado y Entregado.");
             }
 
-            var resultado = await _servicioDePedidos.ActualizarEstado(usuarioId, id.ToString(), solicitud.Estado.Value);
+            var resultado = await _servicioDePedidos.ActualizarEstado(usuarioId, id.ToString(), destino, solicitud.EstadoAnterior);
             if (resultado.Conflicto)
             {
-                return Conflict("La transición no se permite desde el estado actual del pedido.");
+                return Conflict("El estado del pedido cambió. Actualice la vista antes de guardar.");
             }
 
             return resultado.Pedido == null ? NotFound() : Ok(resultado.Pedido);

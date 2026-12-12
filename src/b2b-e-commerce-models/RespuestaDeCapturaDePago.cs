@@ -4,6 +4,7 @@ namespace b2b_e_commerce_models
 {
     public class RespuestaDeCapturaDePago
     {
+        public RespuestaDeUsuario? Usuario { get; set; }
         public required string PagoId { get; set; }
         public string? PedidoId { get; set; }
         public required string CapturaPayPalId { get; set; }

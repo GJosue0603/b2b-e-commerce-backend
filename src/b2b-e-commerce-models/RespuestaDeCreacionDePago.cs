@@ -4,6 +4,7 @@ namespace b2b_e_commerce_models
 {
     public class RespuestaDeCreacionDePago
     {
+        public RespuestaDeUsuario? Usuario { get; set; }
         public required string PagoId { get; set; }
         public EstadoPago Estado { get; set; }
         public decimal MontoCrc { get; set; }

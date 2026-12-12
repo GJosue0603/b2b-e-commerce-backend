@@ -4,6 +4,7 @@ namespace b2b_e_commerce_models
 {
     public class RespuestaDeSolicitudPyme
     {
+        public RespuestaDeUsuario? Usuario { get; set; }
         public string? Id { get; set; }
         public required string NombreEmpresa { get; set; }
         public required string IdentificacionEmpresa { get; set; }

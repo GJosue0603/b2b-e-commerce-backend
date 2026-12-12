@@ -78,6 +78,7 @@ namespace b2b_e_commerce_repository
             var proyeccion = Builders<SolicitudPyme>.Projection.Expression(solicitud => new RespuestaDeSolicitudPyme
             {
                 Id = solicitud.Id,
+                Usuario = solicitud.Usuario,
                 NombreEmpresa = solicitud.NombreEmpresa,
                 IdentificacionEmpresa = solicitud.IdentificacionEmpresa,
                 Observaciones = solicitud.Observaciones,

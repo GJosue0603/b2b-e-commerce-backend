@@ -7,6 +7,7 @@ namespace b2b_e_commerce_models
     [BsonIgnoreExtraElements]
     public class Pago
     {
+        public RespuestaDeUsuario? Usuario { get; set; }
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
         public required string Id { get; set; }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using b2b_e_commerce_bll.Proxies;
 using b2b_e_commerce_models;
+using b2b_e_commerce_utilities;
 using b2b_e_commerce_models.Enum;
 using b2b_e_commerce_repository;
 using b2b_e_commerce_utilities.Excepciones;
@@ -56,7 +57,7 @@ namespace b2b_e_commerce_bll
             var pago = await _repositorioDePagos.ObtenerPagoPorClaveIdempotencia(usuario.Id, claveIdempotencia);
             if (pago == null)
             {
-                pago = await PrepararPago(usuario.Id, claveIdempotencia);
+                pago = await PrepararPago(usuario, claveIdempotencia);
                 try
                 {
                     await _repositorioDePagos.InsertarPago(pago);
@@ -75,6 +76,7 @@ namespace b2b_e_commerce_bll
 
             return new RespuestaDeCreacionDePago
             {
+                Usuario = pago.Usuario,
                 PagoId = pago.Id,
                 Estado = pago.Estado,
                 MontoCrc = pago.MontoCrc,
@@ -162,7 +164,7 @@ namespace b2b_e_commerce_bll
 
                     if (orden.Estado == "COMPLETED" && captura.Estado == "COMPLETED" && !string.IsNullOrWhiteSpace(captura.Id))
                     {
-                        var confirmado = await FinalizarCompra(pago, captura.Id);
+                        var confirmado = await FinalizarCompra(pago, captura.Id, usuario);
                         if (confirmado?.Estado == EstadoPago.Capturado && confirmado.CapturaPayPalId == captura.Id)
                         {
                             return ConstruirRespuestaDeCaptura(confirmado);
@@ -185,7 +187,7 @@ namespace b2b_e_commerce_bll
             }
         }
 
-        private async Task<Pago?> FinalizarCompra(Pago pago, string capturaPayPalId)
+        private async Task<Pago?> FinalizarCompra(Pago pago, string capturaPayPalId, Usuario usuario)
         {
             var fechaUtc = DateTime.UtcNow;
             var pedido = new Pedido
@@ -193,6 +195,7 @@ namespace b2b_e_commerce_bll
                 Id = ObjectId.GenerateNewId().ToString(),
                 PagoId = pago.Id,
                 UsuarioId = pago.UsuarioId,
+                Usuario = pago.Usuario ?? MapeadorDeUsuarios.ARespuestaDeUsuario(usuario),
                 EsPyme = pago.EsPyme,
                 MontoCrc = pago.MontoCrc,
                 FechaCreacion = fechaUtc,
@@ -307,6 +310,7 @@ namespace b2b_e_commerce_bll
         {
             return new RespuestaDeCapturaDePago
             {
+                Usuario = pago.Usuario,
                 PagoId = pago.Id,
                 PedidoId = pago.PedidoId,
                 CapturaPayPalId = pago.CapturaPayPalId ?? throw new InvalidOperationException("El pago capturado no tiene identificador de captura."),
@@ -315,8 +319,9 @@ namespace b2b_e_commerce_bll
             };
         }
 
-        private async Task<Pago> PrepararPago(string usuarioId, Guid claveIdempotencia)
+        private async Task<Pago> PrepararPago(Usuario usuario, Guid claveIdempotencia)
         {
+            var usuarioId = usuario.Id;
             var carrito = await _repositorioDeCarritos.ObtenerCarritoPorUsuario(usuarioId);
             if (carrito == null || carrito.Items.Count == 0)
             {
@@ -365,6 +370,7 @@ namespace b2b_e_commerce_bll
             {
                 Id = ObjectId.GenerateNewId().ToString(),
                 UsuarioId = usuarioId,
+                Usuario = MapeadorDeUsuarios.ARespuestaDeUsuario(usuario),
                 ClaveIdempotencia = claveIdempotencia,
                 SolicitudDeCreacionPayPalId = Guid.NewGuid(),
                 SolicitudDeCapturaPayPalId = Guid.NewGuid(),

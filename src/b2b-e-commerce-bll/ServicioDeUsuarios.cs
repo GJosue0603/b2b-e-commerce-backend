@@ -7,6 +7,7 @@ namespace b2b_e_commerce_bll
 {
     public interface IServicioDeUsuarios
     {
+        Task<RespuestaDeUsuario?> ActualizarEstado(string administradorId, string usuarioId, bool activo);
         Task<Usuario> ObtenerUsuarioPorId(string id);
         Task<ResultadoPaginado<RespuestaDeUsuario>> ObtenerListaDeUsuarios(bool? activo = null, int numeroDePagina = 1, int cantidadPorPagina = 25);
         Task<RespuestaDeUsuario> ObtenerPerfil(string usuarioId);
@@ -22,6 +23,16 @@ namespace b2b_e_commerce_bll
         {
             _repositorioDeUsuarios = repositorioDeUsuarios ?? throw new ArgumentNullException(nameof(repositorioDeUsuarios));
             _servicioDeValidacionDeUsuarios = servicioDeValidacionDeUsuarios;
+        }
+
+        public async Task<RespuestaDeUsuario?> ActualizarEstado(string administradorId, string usuarioId, bool activo)
+        {
+            await _servicioDeValidacionDeUsuarios.ValidarUsuario(administradorId, Constantes.ADMINISTRADOR);
+            if (!activo && string.Equals(administradorId, usuarioId, StringComparison.OrdinalIgnoreCase))
+                throw new AccesoDenegadoException();
+
+            var usuario = await _repositorioDeUsuarios.ActualizarEstado(administradorId, usuarioId, activo);
+            return usuario == null ? null : MapeadorDeUsuarios.ARespuestaDeUsuario(usuario);
         }
 
         public async Task<RespuestaDeUsuario> ObtenerPerfil(string usuarioId)
