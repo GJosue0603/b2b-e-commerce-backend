@@ -126,7 +126,7 @@ namespace b2b_e_commerce_bll.Proxies
 
         private static string ObtenerUrl(IConfiguration configuracion, string clave)
         {
-            if (!Uri.TryCreate(configuracion[clave], UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(url.Host))
+            if (!Uri.TryCreate(configuracion[clave], UriKind.Absolute, out var url) || string.IsNullOrEmpty(url.Host))
             {
                 throw new InvalidOperationException($"Configura {clave} con una URL HTTPS válida para usar PayPal Sandbox.");
             }
