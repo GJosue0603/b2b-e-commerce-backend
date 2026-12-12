@@ -9,6 +9,10 @@ namespace b2b_e_commerce_models
         public string Descripcion { get; set; }
         public RespuestaDeCategoria? Categoria { get; set; }
         public decimal PrecioAplicable { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? PrecioRegular { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? PrecioPyme { get; set; }
         public bool Disponible { get; set; }
         public IReadOnlyList<RespuestaDeImagenDeProducto> Imagenes { get; set; } = [];
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
